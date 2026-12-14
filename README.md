@@ -193,25 +193,49 @@ The workflow will be implemented with failure handling, message retries, idempot
 order-management-platform/
 │
 ├── src/
-│   ├── ApiGateway/
 │   │
-│   ├── Services/
-│   │   ├── IdentityService/
-│   │   ├── ProductService/
-│   │   ├── CartService/
-│   │   ├── OrderService/
-│   │   ├── InventoryService/
-│   │   ├── PaymentService/
-│   │   └── NotificationService/
+│   ├── frontend/
+│   │   ├── customer-app/
+│   │   │   ├── src/
+│   │   │   ├── public/
+│   │   │   ├── package.json
+│   │   │   └── vite.config.ts
+│   │   │
+│   │   └── admin-dashboard/
+│   │       ├── src/
+│   │       ├── public/
+│   │       ├── package.json
+│   │       └── vite.config.ts
 │   │
-│   └── Shared/
-│       ├── Contracts/
-│       └── Observability/
+│   ├── backend/
+│   │   │
+│   │   ├── ApiGateway/
+│   │   │
+│   │   ├── Services/
+│   │   │   ├── IdentityService/
+│   │   │   ├── ProductService/
+│   │   │   ├── CartService/
+│   │   │   ├── OrderService/
+│   │   │   ├── InventoryService/
+│   │   │   ├── PaymentService/
+│   │   │   └── NotificationService/
+│   │   │
+│   │   └── Shared/
+│   │       ├── Contracts/
+│   │       └── Observability/
+│   │
+│   └── shared/
+│       └── frontend/
+│           └── ui-components/
 │
 ├── tests/
-│   ├── UnitTests/
-│   ├── IntegrationTests/
-│   └── EndToEndTests/
+│   ├── backend/
+│   │   ├── UnitTests/
+│   │   ├── IntegrationTests/
+│   │   └── EndToEndTests/
+│   │
+│   └── frontend/
+│       └── e2e/
 │
 ├── infrastructure/
 │   ├── docker/
@@ -227,7 +251,12 @@ order-management-platform/
 │   ├── api/
 │   └── decisions/
 │
+├── .github/
+│   └── workflows/
+│
 ├── docker-compose.yml
+├── .gitignore
+├── .env.example
 └── README.md
 ```
 
