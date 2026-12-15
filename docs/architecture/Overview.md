@@ -21,10 +21,10 @@ The README describes the **target** system. The code today is a subset:
 
 | | Target (README) | Code today |
 |---|---|---|
-| Services | Identity, Product, Cart, Order, Inventory, Payment, Notification | Product (in progress), Inventory and Order (scaffolded) |
+| Services | Identity, Product, Cart, Order, Inventory, Payment, Notification | Product and Inventory (in progress), Order (scaffolded) |
 | Gateway | YARP API Gateway | `ApiGateway` project (scaffolded, no routes yet) |
 | Layout | `src/backend/Services/...`, `tests/backend/...` | `OrderManagementPlatform/<Service>/`, `OrderManagementPlatform/tests/` |
-| Infrastructure | Docker Compose with all DBs, RabbitMQ, Redis | `docker-compose.yml` with `product-db` only |
+| Infrastructure | Docker Compose with all DBs, RabbitMQ, Redis | `docker-compose.yml` with `product-db` and `inventory-db` |
 
 Identity, Cart, Payment and Notification have no service notes yet; add them from the [[Service]] template when work starts.
 

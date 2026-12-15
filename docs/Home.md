@@ -20,6 +20,7 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 - [[ADR-0002 Single-project layered service structure]]
 - [[ADR-0003 Integration tests with Testcontainers]]
 - [[ADR-0004 PostgreSQL and RabbitMQ]]
+- [[ADR-0005 Stock reservation model]]
 
 ## API
 - [[API Index]]

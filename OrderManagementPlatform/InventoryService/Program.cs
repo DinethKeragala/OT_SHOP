@@ -1,23 +1,51 @@
+using InventoryService.Application;
+using InventoryService.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+var connectionString = builder.Configuration.GetConnectionString("InventoryDb")
+    ?? throw new InvalidOperationException("Connection string 'InventoryDb' is not configured.");
+
+builder.Services.AddDbContext<InventoryDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<ReservationOptions>(builder.Configuration.GetSection(ReservationOptions.SectionName));
+builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<ReservationService>();
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+builder.Services.AddHealthChecks().AddDbContextCheck<InventoryDbContext>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        // Reads the document produced by Microsoft.AspNetCore.OpenApi; no Swashbuckle generator involved.
+        options.SwaggerEndpoint("/openapi/v1.json", "InventoryService v1");
+        options.RoutePrefix = "swagger";
+    });
+
+    // Development convenience only. Other environments apply migrations as a deploy step.
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<InventoryDbContext>().Database.MigrateAsync();
 }
 
 app.UseHttpsRedirection();
-
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
+
+// Lets the integration tests use WebApplicationFactory<Program>.
+public partial class Program;

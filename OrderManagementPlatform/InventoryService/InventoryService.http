@@ -1,6 +1,80 @@
 @InventoryService_HostAddress = http://localhost:5174
+@productId = 3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a
+@orderId = 7b8e9f10-1112-4314-9516-a7b8c9d0e1f2
 
-GET {{InventoryService_HostAddress}}/weatherforecast/
-Accept: application/json
+### Create stock for a product (product id comes from ProductService)
+POST {{InventoryService_HostAddress}}/api/inventory/items
+Content-Type: application/json
 
-###
+{
+  "productId": "{{productId}}",
+  "quantity": 10
+}
+
+### Create it again (expect 409)
+POST {{InventoryService_HostAddress}}/api/inventory/items
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "quantity": 5
+}
+
+### Get stock for one product
+GET {{InventoryService_HostAddress}}/api/inventory/items/{{productId}}
+
+### Get stock for several products (unknown ids are left out)
+GET {{InventoryService_HostAddress}}/api/inventory/items?productIds={{productId}}&productIds=00000000-0000-0000-0000-000000000001
+
+### Restock
+POST {{InventoryService_HostAddress}}/api/inventory/items/{{productId}}/adjustments
+Content-Type: application/json
+
+{
+  "delta": 5
+}
+
+### Reserve stock for an order (all lines or none)
+POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Content-Type: application/json
+
+{
+  "orderId": "{{orderId}}",
+  "lines": [
+    { "productId": "{{productId}}", "quantity": 3 }
+  ]
+}
+
+### Same request again (expect 200 with the same reservation)
+POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Content-Type: application/json
+
+{
+  "orderId": "{{orderId}}",
+  "lines": [
+    { "productId": "{{productId}}", "quantity": 3 }
+  ]
+}
+
+### More than available (expect 409 with shortfalls)
+POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Content-Type: application/json
+
+{
+  "orderId": "a1b2c3d4-0000-4000-8000-000000000001",
+  "lines": [
+    { "productId": "{{productId}}", "quantity": 1000 }
+  ]
+}
+
+### Get the reservation
+GET {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}
+
+### Order confirmed: commit (units leave stock)
+POST {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}/commit
+
+### Order cancelled: release (units become available again; 409 after a commit)
+POST {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}/release
+
+### Health
+GET {{InventoryService_HostAddress}}/health

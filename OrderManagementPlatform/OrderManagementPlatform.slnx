@@ -14,9 +14,11 @@
   <Folder Name="/tests/" />
   <Folder Name="/tests/EndToEndTests/" />
   <Folder Name="/tests/IntegrationTests/">
+    <Project Path="tests/InventoryService.IntegrationTests/InventoryService.IntegrationTests.csproj" />
     <Project Path="tests/ProductService.IntegrationTests/ProductService.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/UnitTests/">
+    <Project Path="tests/InventoryService.UnitTests/InventoryService.UnitTests.csproj" />
     <Project Path="tests/ProductService.UnitTests/ProductService.UnitTests.csproj" />
   </Folder>
 </Solution>

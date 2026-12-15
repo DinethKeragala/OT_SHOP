@@ -45,5 +45,5 @@ Both must run locally in Docker, run in CI, and have a managed version on AWS.
 - New dependencies: `Npgsql.EntityFrameworkCore.PostgreSQL` and `Microsoft.EntityFrameworkCore.Design` (already in ProductService). A RabbitMQ client library will be added when messaging is built.
 
 ## Open questions
-- Client library: `RabbitMQ.Client` directly, or MassTransit (which includes saga, outbox and retry support)? This is a new dependency and needs approval. Record it in its own ADR.
+- Client library: `RabbitMQ.Client` directly, or MassTransit (which includes saga, outbox and retry support)? This is a new dependency and needs approval. Record it in its own ADR. (The README's stack table already lists MassTransit as "planned", but nothing has been approved yet.)
 - Saga style: orchestration or choreography (see [[Order Saga]]).
