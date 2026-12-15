@@ -118,3 +118,13 @@ Desktop.ini
 *.temp
 *.bak
 *.old
+# ==========================================
+# Obsidian (docs/ vault): keep shared settings, ignore per-user state
+# ==========================================
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.obsidian/plugins/
+docs/.obsidian/themes/
+docs/.obsidian/appearance.json
+docs/.obsidian/graph.json
+docs/.trash/

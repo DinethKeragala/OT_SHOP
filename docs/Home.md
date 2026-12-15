@@ -1,0 +1,27 @@
+---
+tags: [index]
+---
+# OT_SHOP Docs
+
+Knowledge base for the Order & Inventory Management Platform. Open this `docs/` folder as an Obsidian vault.
+
+## Architecture
+- [[Overview]]: system shape, services, data ownership
+- [[Order Saga]]: order processing workflow and compensations
+
+## Services
+- [[ApiGateway]]
+- [[ProductService]]
+- [[InventoryService]]
+- [[OrderService]]
+
+## Decisions
+- [[ADR-0001 Database per service]]
+
+## API
+- [[API Index]]
+
+## Templates
+New notes: use the templates in `templates/` (Ctrl+P → "Templates: Insert template").
+- [[ADR]] for architecture decisions
+- [[Service]] for a new service note
