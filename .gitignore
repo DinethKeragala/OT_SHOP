@@ -128,3 +128,11 @@ docs/.obsidian/themes/
 docs/.obsidian/appearance.json
 docs/.obsidian/graph.json
 docs/.trash/
+
+# ==========================================
+# graphify: generated knowledge graph (rebuild with `graphify update .`)
+# ==========================================
+graphify-out/
+
+# Claude Code per-user settings
+.claude/settings.local.json

@@ -21,6 +21,9 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 ## API
 - [[API Index]]
 
+## Code graph
+A generated graph of the actual code (graphify) is in `graphify-out/` at the repo root, outside this vault. Open `graphify-out/graph.html` in a browser, or read `GRAPH_REPORT.md`. Rebuild with `graphify update .`.
+
 ## Templates
 New notes: use the templates in `templates/` (Ctrl+P → "Templates: Insert template").
 - [[ADR]] for architecture decisions
