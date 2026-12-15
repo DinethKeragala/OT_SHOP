@@ -1,23 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using ProductService.Application;
+using ProductService.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+var connectionString = builder.Configuration.GetConnectionString("ProductDb")
+    ?? throw new InvalidOperationException("Connection string 'ProductDb' is not configured.");
+
+builder.Services.AddDbContext<ProductDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ProductCatalogService>();
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+builder.Services.AddHealthChecks().AddDbContextCheck<ProductDbContext>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        // Reads the document produced by Microsoft.AspNetCore.OpenApi; no Swashbuckle generator involved.
+        options.SwaggerEndpoint("/openapi/v1.json", "ProductService v1");
+        options.RoutePrefix = "swagger";
+    });
+
+    // Development convenience only. Other environments apply migrations as a deploy step.
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ProductDbContext>().Database.MigrateAsync();
 }
 
 app.UseHttpsRedirection();
-
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
+
+// Lets the integration tests use WebApplicationFactory<Program>.
+public partial class Program;

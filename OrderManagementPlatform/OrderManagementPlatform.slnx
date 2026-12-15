@@ -13,6 +13,10 @@
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/EndToEndTests/" />
-  <Folder Name="/tests/IntegrationTests/" />
-  <Folder Name="/tests/UnitTests/" />
+  <Folder Name="/tests/IntegrationTests/">
+    <Project Path="tests/ProductService.IntegrationTests/ProductService.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/UnitTests/">
+    <Project Path="tests/ProductService.UnitTests/ProductService.UnitTests.csproj" />
+  </Folder>
 </Solution>

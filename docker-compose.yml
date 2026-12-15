@@ -1,0 +1,25 @@
+# Local development infrastructure.
+# Each service gets its own database (ADR-0001). More services and RabbitMQ are added as they are built.
+# Credentials here are for local development only.
+
+services:
+  product-db:
+    image: postgres:17
+    container_name: otshop-product-db
+    environment:
+      POSTGRES_DB: product_db
+      POSTGRES_USER: product
+      POSTGRES_PASSWORD: product
+    ports:
+      - "5433:5432"
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U product -d product_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  product-db-data:

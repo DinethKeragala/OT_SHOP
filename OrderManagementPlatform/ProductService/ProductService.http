@@ -1,6 +1,73 @@
 @ProductService_HostAddress = http://localhost:5281
 
-GET {{ProductService_HostAddress}}/weatherforecast/
+### Create a product
+POST {{ProductService_HostAddress}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "kb-001",
+  "name": "Mechanical keyboard",
+  "description": "Tenkeyless, brown switches",
+  "price": 89.90,
+  "currency": "USD"
+}
+
+### Create the same SKU again (expect 409)
+POST {{ProductService_HostAddress}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "KB-001",
+  "name": "Duplicate",
+  "price": 10
+}
+
+### Invalid request (expect 400)
+POST {{ProductService_HostAddress}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "",
+  "name": "",
+  "price": 0
+}
+
+### List active products (paged, optional search)
+GET {{ProductService_HostAddress}}/api/products?page=1&pageSize=20&search=keyboard
 Accept: application/json
 
-###
+### Get by SKU
+GET {{ProductService_HostAddress}}/api/products/by-sku/KB-001
+Accept: application/json
+
+### Get by id (paste an id from the create response)
+@productId = 00000000-0000-0000-0000-000000000000
+GET {{ProductService_HostAddress}}/api/products/{{productId}}
+Accept: application/json
+
+### Update name and description
+PUT {{ProductService_HostAddress}}/api/products/{{productId}}
+Content-Type: application/json
+
+{
+  "name": "Mechanical keyboard (TKL)",
+  "description": "Tenkeyless, brown switches, USB-C"
+}
+
+### Change price
+PUT {{ProductService_HostAddress}}/api/products/{{productId}}/price
+Content-Type: application/json
+
+{
+  "price": 79.90,
+  "currency": "USD"
+}
+
+### Deactivate (hidden from the default list)
+POST {{ProductService_HostAddress}}/api/products/{{productId}}/deactivate
+
+### Activate again
+POST {{ProductService_HostAddress}}/api/products/{{productId}}/activate
+
+### Health
+GET {{ProductService_HostAddress}}/health
