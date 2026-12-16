@@ -30,7 +30,10 @@ flowchart TB
     Cart --> CartDB[(Cart DB)]
     Order --> OrderDB[(Order DB)]
 
-    Order --> RabbitMQ[RabbitMQ Message Broker]
+    Order -. prices at placement, HTTP .-> Product
+
+    Order -- commands --> RabbitMQ[RabbitMQ Message Broker]
+    RabbitMQ -- replies --> Order
 
     RabbitMQ --> Inventory[Inventory Service]
     RabbitMQ --> Payment[Payment Service]
@@ -39,8 +42,8 @@ flowchart TB
     Inventory --> InventoryDB[(Inventory DB)]
     Payment --> PaymentDB[(Payment DB)]
 
-    Inventory --> RabbitMQ
-    Payment --> RabbitMQ
+    Inventory -- events --> RabbitMQ
+    Payment -- events --> RabbitMQ
 
     Product --> Redis[(Redis Cache)]
     Cart --> Redis
@@ -48,16 +51,16 @@ flowchart TB
 
 ### Services
 
-| Service | Responsibility |
-|---|---|
-| API Gateway | Central entry point for client requests and request routing |
-| Identity Service | User registration, authentication, and authorization |
-| Product Service | Product catalogue and pricing management |
-| Cart Service | Shopping cart operations |
-| Order Service | Order creation and lifecycle management |
-| Inventory Service | Stock management and inventory reservations |
-| Payment Service | Payment processing and transaction management |
-| Notification Service | Asynchronous customer notifications |
+| Service | Responsibility | Status |
+|---|---|---|
+| API Gateway | Central entry point for client requests and request routing | Scaffolded |
+| Identity Service | User registration, authentication, and authorization | Planned |
+| Product Service | Product catalogue and pricing management | Built |
+| Cart Service | Shopping cart operations | Planned |
+| Order Service | Order creation and lifecycle management; orchestrates the order saga | Built |
+| Inventory Service | Stock management and inventory reservations | Built |
+| Payment Service | Payment processing and transaction management | Mock (fake gateway, no real provider) |
+| Notification Service | Asynchronous customer notifications | Planned |
 
 ---
 
@@ -70,7 +73,7 @@ flowchart TB
 | Database | PostgreSQL |
 | Caching | Redis |
 | Message Broker | RabbitMQ |
-| Messaging Abstraction | MassTransit (planned) |
+| Messaging Client | RabbitMQ.Client, with our own outbox, retries and dead-letter queues |
 | API Gateway | YARP |
 | Containerization | Docker, Docker Compose |
 | Cloud Infrastructure | AWS |
@@ -95,23 +98,24 @@ This project is designed to explore practical distributed systems concepts rathe
 - Service boundaries and API contracts.
 
 ### 2. Event-Driven Architecture
-RabbitMQ is used for asynchronous communication between services.
+RabbitMQ is used for asynchronous communication between services. Two topic exchanges keep **commands** (an instruction to the one service that owns the data) apart from **events** (a fact that already happened, for any subscriber).
 
-Planned domain events include:
+Commands, sent by the Order Service:
 
-- `OrderCreated`
-- `InventoryReserved`
-- `InventoryReservationFailed`
-- `PaymentCompleted`
-- `PaymentFailed`
-- `OrderConfirmed`
-- `OrderCancelled`
+- `inventory.reserve`, `inventory.commit`, `inventory.release`
+- `payment.process`
+
+Events:
+
+- `inventory.reserved`, `inventory.reservation-failed`, `inventory.reservation-expired`
+- `payment.completed`, `payment.failed`
+- `order.confirmed`, `order.cancelled`
 
 ### 3. Distributed Transactions
 
-The order processing workflow will implement the **Saga Pattern** to coordinate transactions across multiple services.
+The order processing workflow implements the **Saga Pattern** with **orchestration**: the Order Service holds the state of each order and tells the other services what to do.
 
-For example, if payment fails after inventory has been reserved, a compensating transaction releases the reserved inventory and cancels the order.
+For example, if payment fails after inventory has been reserved, the Order Service sends a compensating command that releases the reserved inventory, and cancels the order. Timeouts make sure every order ends confirmed or cancelled, and reserved stock is never held forever.
 
 ### 4. Data Consistency and Reliability
 - Transactional Outbox Pattern.
@@ -140,7 +144,7 @@ For example, if payment fails after inventory has been reserved, a compensating 
 
 ## Order Processing Workflow
 
-A typical order processing workflow:
+A typical order processing workflow (the Order Service orchestrates; solid arrows are commands, dashed arrows are events):
 
 ```mermaid
 sequenceDiagram
@@ -152,42 +156,48 @@ sequenceDiagram
     participant N as Notification Service
 
     C->>O: Place Order
-    O->>O: Create Pending Order
-    O->>R: Publish OrderCreated
-
-    R->>I: OrderCreated
+    O->>O: Create order (AwaitingStock)
+    O->>R: inventory.reserve
+    R->>I: inventory.reserve
     I->>I: Reserve Inventory
 
     alt Inventory Available
-        I->>R: InventoryReserved
-        R->>P: InventoryReserved
+        I-->>R: inventory.reserved
+        R-->>O: inventory.reserved
+        O->>R: payment.process
+        R->>P: payment.process
         P->>P: Process Payment
 
         alt Payment Successful
-            P->>R: PaymentCompleted
-            R->>O: PaymentCompleted
+            P-->>R: payment.completed
+            R-->>O: payment.completed
+            O->>R: inventory.commit
             O->>O: Confirm Order
-            O->>R: OrderConfirmed
-            R->>N: OrderConfirmed
+            O-->>R: order.confirmed
+            R-->>N: order.confirmed
             N->>N: Send Notification
         else Payment Failed
-            P->>R: PaymentFailed
-            R->>O: PaymentFailed
-            O->>R: Release Inventory
+            P-->>R: payment.failed
+            R-->>O: payment.failed
+            O->>R: inventory.release (compensation)
             O->>O: Cancel Order
+            O-->>R: order.cancelled
         end
     else Inventory Unavailable
-        I->>R: InventoryReservationFailed
-        R->>O: InventoryReservationFailed
+        I-->>R: inventory.reservation-failed
+        R-->>O: inventory.reservation-failed
         O->>O: Cancel Order
+        O-->>R: order.cancelled
     end
 ```
 
-The workflow will be implemented with failure handling, message retries, idempotency, and compensating actions.
+The workflow is implemented with a transactional outbox, message retries, dead-letter queues, idempotent handlers, compensating actions and timeouts. Details: `docs/architecture/Order Saga.md` and `docs/architecture/Messaging.md`.
 
 ---
 
 ## Project Structure
+
+> The tree below is the **target** layout. Today the code lives in `OrderManagementPlatform/`: one folder per service, `Contracts/` (message contracts), `Messaging/` (shared RabbitMQ library) and `tests/`. See `docs/architecture/Overview.md`.
 
 ```text
 order-management-platform/
@@ -264,32 +274,32 @@ order-management-platform/
 
 ## Development Roadmap
 
-- [ ] **Phase 1: Foundation**
-  - [ ] Set up the development environment.
-  - [ ] Create the initial service structure.
-  - [ ] Configure Docker Compose.
-  - [ ] Set up PostgreSQL and RabbitMQ.
+- [x] **Phase 1: Foundation**
+  - [x] Set up the development environment.
+  - [x] Create the initial service structure.
+  - [x] Configure Docker Compose.
+  - [x] Set up PostgreSQL and RabbitMQ.
 
 - [ ] **Phase 2: Core Services**
   - [ ] Implement Identity Service.
-  - [ ] Implement Product Service.
+  - [x] Implement Product Service.
   - [ ] Implement Cart Service.
-  - [ ] Implement Order Service.
+  - [x] Implement Order Service.
   - [ ] Configure JWT authentication and authorization.
 
-- [ ] **Phase 3: Event-Driven Architecture**
-  - [ ] Integrate RabbitMQ.
-  - [ ] Implement event publishers and consumers.
-  - [ ] Configure exchanges, queues, and routing keys.
-  - [ ] Implement retry mechanisms and dead-letter queues.
+- [x] **Phase 3: Event-Driven Architecture**
+  - [x] Integrate RabbitMQ.
+  - [x] Implement event publishers and consumers.
+  - [x] Configure exchanges, queues, and routing keys.
+  - [x] Implement retry mechanisms and dead-letter queues.
 
-- [ ] **Phase 4: Distributed Transactions**
-  - [ ] Implement the Saga Pattern.
-  - [ ] Implement inventory reservations.
-  - [ ] Implement payment processing.
-  - [ ] Implement compensating transactions.
-  - [ ] Implement the Transactional Outbox Pattern.
-  - [ ] Ensure idempotent message processing.
+- [x] **Phase 4: Distributed Transactions**
+  - [x] Implement the Saga Pattern.
+  - [x] Implement inventory reservations.
+  - [x] Implement payment processing (mock gateway).
+  - [x] Implement compensating transactions.
+  - [x] Implement the Transactional Outbox Pattern.
+  - [x] Ensure idempotent message processing.
 
 - [ ] **Phase 5: Performance and Resilience**
   - [ ] Integrate Redis.
@@ -338,19 +348,39 @@ git clone https://github.com/YOUR_USERNAME/order-management-platform.git
 cd order-management-platform
 ```
 
-### Configure Environment Variables
+### Start the Infrastructure
 
-Create a `.env` file using the provided `.env.example` template.
-
-Configure database credentials, RabbitMQ settings, JWT secrets, and other required environment variables.
-
-### Start the Application
+Docker Compose runs one PostgreSQL server (one database per service) and the message broker. Local development credentials are in `docker-compose.yml` and `docker/postgres/init-databases.sql`:
 
 ```bash
-docker compose up --build
+docker compose up -d
 ```
 
-> Local setup instructions and service endpoints will be expanded as the implementation progresses.
+| Container | Port | |
+|---|---|---|
+| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db` and `payment_db`, each with its own login (admin: `postgres` / `postgres`) |
+| `rabbitmq` | 5672, 15672 | RabbitMQ; management UI at http://localhost:15672 (`otshop` / `otshop`) |
+
+### Run the Services
+
+Each service applies its database migrations on startup in Development:
+
+```bash
+dotnet run --project OrderManagementPlatform/ProductService --launch-profile http    # http://localhost:5281
+dotnet run --project OrderManagementPlatform/InventoryService --launch-profile http  # http://localhost:5174
+dotnet run --project OrderManagementPlatform/OrderService --launch-profile http      # http://localhost:5074
+dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http    # http://localhost:5093
+```
+
+Swagger UI is at `/swagger` on each service, and each service folder has a `.http` file with example requests. The Payment Service is a mock: it calls no real provider, approves order totals up to 1000 and declines larger ones, so both the confirm and the cancel path can be tried (see `docs/architecture/PaymentService.md`).
+
+### Run the Tests
+
+Docker must be running: integration tests start throwaway PostgreSQL and RabbitMQ containers.
+
+```bash
+dotnet test OrderManagementPlatform/OrderManagementPlatform.slnx
+```
 
 ---
 

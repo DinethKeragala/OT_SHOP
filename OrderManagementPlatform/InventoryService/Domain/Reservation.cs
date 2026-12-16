@@ -13,6 +13,9 @@ public enum ReservationStatus
 
     /// <summary>Not enough stock when the order was placed; nothing was held.</summary>
     Rejected,
+
+    /// <summary>Still pending at its expiry time; the expiry job gave the units back to available stock.</summary>
+    Expired,
 }
 
 /// <summary>One product line of a reservation.</summary>
@@ -156,12 +159,12 @@ public sealed class Reservation
     }
 
     /// <summary>
-    /// Order cancelled: the held units become available again. Releasing twice, or releasing a rejected
-    /// reservation (nothing was held), does nothing.
+    /// Order cancelled: the held units become available again. Releasing twice, or releasing a rejected or expired
+    /// reservation (nothing is held any more), does nothing.
     /// </summary>
     public void Release(IReadOnlyDictionary<Guid, StockItem> stock, DateTime utcNow)
     {
-        if (Status is ReservationStatus.Released or ReservationStatus.Rejected) return;
+        if (Status is ReservationStatus.Released or ReservationStatus.Rejected or ReservationStatus.Expired) return;
         if (Status != ReservationStatus.Pending)
             throw new ReservationStateException($"Reservation for order {OrderId} is {Status} and cannot be released.");
 
@@ -171,5 +174,22 @@ public sealed class Reservation
         Status = ReservationStatus.Released;
         ExpiresAt = null;
         UpdatedAt = utcNow;
+    }
+
+    /// <summary>
+    /// Safety net for orders that never finished: a pending reservation past its expiry time gives its units back.
+    /// Returns false (and changes nothing) if it is not pending or not yet due.
+    /// </summary>
+    public bool Expire(IReadOnlyDictionary<Guid, StockItem> stock, DateTime utcNow)
+    {
+        if (Status != ReservationStatus.Pending || ExpiresAt > utcNow) return false;
+
+        foreach (var line in _lines)
+            stock[line.ProductId].ReleaseReserved(line.Quantity, utcNow);
+
+        Status = ReservationStatus.Expired;
+        ExpiresAt = null;
+        UpdatedAt = utcNow;
+        return true;
     }
 }

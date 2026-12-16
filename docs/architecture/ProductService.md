@@ -54,7 +54,7 @@ Tests: `OrderManagementPlatform/tests/ProductService.UnitTests` (domain rules) a
 ## Running locally
 Docker: Docker Desktop with the WSL2 backend. The same engine serves PowerShell and the Ubuntu WSL shell, so the commands below work from either. Docker Desktop must be running.
 
-1. Start the database from the repo root: `docker compose up -d product-db` (PostgreSQL 17 on `localhost:5433`, dev credentials in `docker-compose.yml`).
+1. Start the database from the repo root: `docker compose up -d postgres` (PostgreSQL 17 on `localhost:5433`, database `product_db`; see [[ADR-0012 One local PostgreSQL server]]).
 2. Run the service: `dotnet run --project OrderManagementPlatform/ProductService --launch-profile http` (http://localhost:5281). Migrations are applied on startup in Development only.
 3. Try requests in Swagger UI at http://localhost:5281/swagger (opens automatically with `dotnet run`; Development only) or with `ProductService/ProductService.http`. OpenAPI document: `/openapi/v1.json`.
 4. Tests (Docker must be running): `dotnet test OrderManagementPlatform/OrderManagementPlatform.slnx`.

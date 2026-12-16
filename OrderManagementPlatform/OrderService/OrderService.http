@@ -1,6 +1,34 @@
 @OrderService_HostAddress = http://localhost:5074
+# Create a product in ProductService and its stock in InventoryService first (see their .http files),
+# then put the product id here.
+@productId = 3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a
+@orderId = paste-an-order-id-here
 
-GET {{OrderService_HostAddress}}/weatherforecast/
-Accept: application/json
+### Place an order (202 Accepted, status AwaitingStock; the saga continues in the background)
+POST {{OrderService_HostAddress}}/api/orders
+Content-Type: application/json
 
-###
+{
+  "lines": [
+    { "productId": "{{productId}}", "quantity": 2 }
+  ]
+}
+
+### Unknown product (expect 400)
+POST {{OrderService_HostAddress}}/api/orders
+Content-Type: application/json
+
+{
+  "lines": [
+    { "productId": "00000000-0000-0000-0000-000000000001", "quantity": 1 }
+  ]
+}
+
+### Get an order: AwaitingStock -> AwaitingPayment -> Confirmed / Cancelled
+GET {{OrderService_HostAddress}}/api/orders/{{orderId}}
+
+### List orders, newest first (optional status filter)
+GET {{OrderService_HostAddress}}/api/orders?status=AwaitingPayment&page=1&pageSize=20
+
+### Health (database and RabbitMQ)
+GET {{OrderService_HostAddress}}/health

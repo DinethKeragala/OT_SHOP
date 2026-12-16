@@ -47,13 +47,22 @@ public sealed record ReservationResponse(
             r.ExpiresAt, r.CreatedAt, r.UpdatedAt);
 }
 
-/// <summary>Created is false when the order already had a reservation (idempotent repeat).</summary>
-public sealed record ReserveResult(ReservationResponse Reservation, bool Created);
+/// <summary>
+/// Created is false when the order already had a reservation (idempotent repeat).
+/// Shortfalls lists the short lines of a reservation rejected just now; it is empty for a repeat.
+/// </summary>
+public sealed record ReserveResult(ReservationResponse Reservation, bool Created, IReadOnlyList<StockShortfall> Shortfalls)
+{
+    public bool IsRejected => Reservation.Status == nameof(ReservationStatus.Rejected);
+}
 
 public sealed class ReservationOptions
 {
     public const string SectionName = "Reservations";
 
-    /// <summary>How long a pending reservation holds stock before the (planned) expiry job releases it.</summary>
+    /// <summary>How long a pending reservation holds stock before the expiry job releases it.</summary>
     public int HoldMinutes { get; set; } = 15;
+
+    /// <summary>How often the expiry job looks for pending reservations past their expiry time.</summary>
+    public TimeSpan ExpiryCheckInterval { get; set; } = TimeSpan.FromSeconds(30);
 }

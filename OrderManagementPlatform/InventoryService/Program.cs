@@ -1,5 +1,8 @@
+using Contracts.Inventory;
 using InventoryService.Application;
+using InventoryService.Consumers;
 using InventoryService.Infrastructure;
+using Messaging;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +15,13 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<ReservationOptions>(builder.Configuration.GetSection(ReservationOptions.SectionName));
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddHostedService<ReservationExpiryJob>();
+
+// RabbitMQ: commands from the order saga in, replies out through the outbox (docs: Messaging).
+builder.Services.AddRabbitMqMessaging<InventoryDbContext>(builder.Configuration, serviceName: "inventory")
+    .AddHandler<ReserveInventory, ReserveInventoryHandler>()
+    .AddHandler<CommitInventory, CommitInventoryHandler>()
+    .AddHandler<ReleaseInventory, ReleaseInventoryHandler>();
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();

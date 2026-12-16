@@ -8,12 +8,14 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 ## Architecture
 - [[Overview]]: system shape, services, data ownership
 - [[Order Saga]]: order processing workflow and compensations
+- [[Messaging]]: RabbitMQ topology, message format, contract rules and catalog
 
 ## Services
 - [[ApiGateway]]
 - [[ProductService]]
 - [[InventoryService]]
 - [[OrderService]]
+- [[PaymentService]] (mock)
 
 ## Decisions
 - [[ADR-0001 Database per service]]
@@ -21,6 +23,13 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 - [[ADR-0003 Integration tests with Testcontainers]]
 - [[ADR-0004 PostgreSQL and RabbitMQ]]
 - [[ADR-0005 Stock reservation model]]
+- [[ADR-0006 RabbitMQ.Client for messaging]]
+- [[ADR-0007 Order saga orchestration]]
+- [[ADR-0008 Messaging library]]
+- [[ADR-0009 Order prices from ProductService]]
+- [[ADR-0010 Saga timeouts and reservation expiry]]
+- [[ADR-0011 Mock payment service]]
+- [[ADR-0012 One local PostgreSQL server]]
 
 ## API
 - [[API Index]]

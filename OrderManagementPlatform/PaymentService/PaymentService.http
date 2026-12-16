@@ -1,0 +1,11 @@
+@PaymentService_HostAddress = http://localhost:5093
+@orderId = paste-an-order-id-here
+
+# Payments are made only by the order saga (payment.process over RabbitMQ). Place an order in OrderService:
+# totals up to 1000 are approved by the mock, larger totals are declined (MockPaymentGateway:DeclineAmountsAbove).
+
+### What the mock decided for an order
+GET {{PaymentService_HostAddress}}/api/payments/by-order/{{orderId}}
+
+### Health (database and RabbitMQ)
+GET {{PaymentService_HostAddress}}/health

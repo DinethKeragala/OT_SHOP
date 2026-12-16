@@ -16,7 +16,7 @@ Both must run locally in Docker, run in CI, and have a managed version on AWS.
 
 ## Decision
 **PostgreSQL** (image `postgres:17`) for every service database, accessed through **EF Core** with the **Npgsql** provider.
-- Each service has its own database and credentials. Locally each one is a separate container in `docker-compose.yml`, on its own host port (5433 for `product-db`, then 5434, 5435, …).
+- Each service has its own database and credentials. Locally they all live on one PostgreSQL server in `docker-compose.yml` (`localhost:5433`), one database and login per service ([[ADR-0012 One local PostgreSQL server]]; originally one container per database).
 - The schema is managed by EF Core migrations stored in the service (`Infrastructure/Migrations/`). In Development, migrations run at startup. Other environments apply them as a separate deploy step.
 - Services may rely on PostgreSQL features: unique indexes, `xmin` for optimistic concurrency, `ILIKE` search and `numeric` precision. Tests therefore run against real PostgreSQL ([[ADR-0003 Integration tests with Testcontainers]]).
 
@@ -25,6 +25,7 @@ Both must run locally in Docker, run in CI, and have a managed version on AWS.
 - Failed messages are retried and then sent to a dead-letter queue.
 - Messages are published through a transactional outbox in the publishing service's database. Consumers must be idempotent.
 - Message contracts live in `Contracts/`.
+- Locally the broker is the `rabbitmq` container in `docker-compose.yml` (image `rabbitmq:4-management`, AMQP on 5672, management UI on 15672).
 
 ## Alternatives considered
 | Option | Why not |
@@ -45,5 +46,6 @@ Both must run locally in Docker, run in CI, and have a managed version on AWS.
 - New dependencies: `Npgsql.EntityFrameworkCore.PostgreSQL` and `Microsoft.EntityFrameworkCore.Design` (already in ProductService). A RabbitMQ client library will be added when messaging is built.
 
 ## Open questions
-- Client library: `RabbitMQ.Client` directly, or MassTransit (which includes saga, outbox and retry support)? This is a new dependency and needs approval. Record it in its own ADR. (The README's stack table already lists MassTransit as "planned", but nothing has been approved yet.)
-- Saga style: orchestration or choreography (see [[Order Saga]]).
+Both answered:
+- Client library: `RabbitMQ.Client`, see [[ADR-0006 RabbitMQ.Client for messaging]].
+- Saga style: orchestration, see [[ADR-0007 Order saga orchestration]].

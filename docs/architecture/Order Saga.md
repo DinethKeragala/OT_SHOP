@@ -1,46 +1,59 @@
 ---
 tags: [architecture, saga, messaging]
-status: planned
+status: in-progress
 ---
 # Order saga
 
-Coordinates an order across [[OrderService]], [[InventoryService]] and the Payment service using events over RabbitMQ.
+Coordinates an order across [[OrderService]], [[InventoryService]] and [[PaymentService]] over RabbitMQ. **Orchestrated by OrderService** ([[ADR-0007 Order saga orchestration]]): it sends commands and reacts to the replies; the other services never talk to each other. Message formats and names: [[Messaging]].
 
 ```mermaid
 sequenceDiagram
-    participant O as OrderService
+    participant O as OrderService (orchestrator)
     participant I as InventoryService
     participant P as PaymentService
-    O->>I: OrderCreated
+    O->>O: Create order (AwaitingStock)
+    O->>I: inventory.reserve
     alt stock available
-        I->>P: InventoryReserved
+        I-->>O: inventory.reserved
+        O->>O: AwaitingPayment
+        O->>P: payment.process
         alt payment ok
-            P->>O: PaymentCompleted
-            O->>O: Confirm order (OrderConfirmed)
+            P-->>O: payment.completed
+            O->>I: inventory.commit
+            O->>O: Confirm order, publish order.confirmed
         else payment failed
-            P->>O: PaymentFailed
-            O->>I: Release inventory
-            O->>O: Cancel order (OrderCancelled)
+            P-->>O: payment.failed
+            O->>I: inventory.release (compensation)
+            O->>O: Cancel order, publish order.cancelled
         end
     else no stock
-        I->>O: InventoryReservationFailed
-        O->>O: Cancel order (OrderCancelled)
+        I-->>O: inventory.reservation-failed
+        O->>O: Cancel order, publish order.cancelled
     end
 ```
 
-## Events
-`OrderCreated`, `InventoryReserved`, `InventoryReservationFailed`, `PaymentCompleted`, `PaymentFailed`, `OrderConfirmed`, `OrderCancelled`
+Solid arrows are commands (`otshop.commands`), dashed arrows are reply events (`otshop.events`).
 
-## Reliability requirements
-- Transactional outbox for publishing
-- Idempotent consumers (duplicate delivery is expected)
-- Retries and dead-letter queues
+## Messages
+Commands: `inventory.reserve`, `inventory.commit`, `inventory.release`, `payment.process`.
+Events: `inventory.reserved`, `inventory.reservation-failed`, `inventory.reservation-expired`, `payment.completed`, `payment.failed`, `order.confirmed`, `order.cancelled`.
+
+Order states and transitions: [[OrderService]].
+
+## Timeouts
+[[ADR-0010 Saga timeouts and reservation expiry]]:
+- OrderService cancels an order that waits more than 5 min for stock or 10 min for payment, and sends `inventory.release`.
+- InventoryService releases a pending reservation after 15 min (safety net) and tells OrderService with `inventory.reservation-expired`.
+
+## Reliability
+- Transactional outbox for every message sent ([[ADR-0008 Messaging library]]).
+- Idempotent handlers: one reservation per order in Inventory; the order's state decides in OrderService, so duplicates and late replies are ignored.
+- Retries with delay, then dead-letter queues.
+- Optimistic concurrency on orders and stock rows.
 
 ## Status
-[[InventoryService]] already offers reserve, commit and release as idempotent HTTP operations per order ([[ADR-0005 Stock reservation model]]). The saga consumers will call the same code.
+- Built: contracts, messaging library, [[InventoryService]] consumers and expiry, [[OrderService]] orchestrator with timeouts, and a mock [[PaymentService]] ([[ADR-0011 Mock payment service]]). Checked end to end with all four services: an order total of 1000 or less is `Confirmed`; a larger total is declined, the order is `Cancelled` and its stock released.
 
 ## Open questions
-- Orchestration (OrderService drives) or choreography (services react)?
-- Reservation timeout and expiry handling
-- The README's event list has no message for "release inventory" after `PaymentFailed`. Options: a `ReleaseInventory` command from [[OrderService]], or [[InventoryService]] releasing when it sees `OrderCancelled`.
-- When does a reservation become a real stock deduction? The likely trigger is `OrderConfirmed`, but the README does not say.
+- Refunds: what happens when `payment.completed` arrives for an order already cancelled (logged as an error today). The mock PaymentService has no refunds.
+- Idempotent order placement: a client retrying `POST /api/orders` creates a second order (`Idempotency-Key` planned).

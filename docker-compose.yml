@@ -1,44 +1,52 @@
 # Local development infrastructure.
-# Each service gets its own database (ADR-0001). More services and RabbitMQ are added as they are built.
+# One PostgreSQL server holds a separate database per service (ADR-0001, ADR-0012);
+# services exchange events through RabbitMQ (ADR-0004).
+# New service databases are added to docker/postgres/init-databases.sql.
 # Credentials here are for local development only.
 
 services:
-  product-db:
+  postgres:
     image: postgres:17
-    container_name: otshop-product-db
+    container_name: otshop-postgres
+    # One server, one database per service (ADR-0001, ADR-0012). The init script creates
+    # product_db, inventory_db, order_db and payment_db, each owned by its service's own login.
     environment:
-      POSTGRES_DB: product_db
-      POSTGRES_USER: product
-      POSTGRES_PASSWORD: product
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     ports:
       - "5433:5432"
     volumes:
-      - product-db-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U product -d product_db"]
+      # -h localhost checks over TCP, so it only passes once the init script has finished.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
-  inventory-db:
-    image: postgres:17
-    container_name: otshop-inventory-db
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: otshop-rabbitmq
+    # RabbitMQ stores its data under the node name, which comes from the hostname.
+    # A fixed hostname keeps queues and messages in the volume across container re-creation.
+    hostname: otshop-rabbitmq
     environment:
-      POSTGRES_DB: inventory_db
-      POSTGRES_USER: inventory
-      POSTGRES_PASSWORD: inventory
+      RABBITMQ_DEFAULT_USER: otshop
+      RABBITMQ_DEFAULT_PASS: otshop
     ports:
-      - "5434:5432"
+      - "5672:5672"   # AMQP, used by the services
+      - "15672:15672" # Management UI: http://localhost:15672
     volumes:
-      - inventory-db-data:/var/lib/postgresql/data
+      - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U inventory -d inventory_db"]
-      interval: 5s
-      timeout: 5s
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
       retries: 10
     restart: unless-stopped
 
 volumes:
-  product-db-data:
-  inventory-db-data:
+  postgres-data:
+  rabbitmq-data:

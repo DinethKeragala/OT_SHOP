@@ -176,6 +176,46 @@ public class ReservationTests
     }
 
     [Fact]
+    public void Expire_releases_a_due_pending_reservation()
+    {
+        var stock = Stock(10);
+        var id = stock.Keys.Single();
+        var reservation = Place(stock, (id, 4)).Reservation;
+
+        Assert.False(reservation.Expire(stock, T0 + Hold - TimeSpan.FromSeconds(1)));
+        Assert.Equal(4, stock[id].Reserved);
+
+        Assert.True(reservation.Expire(stock, T0 + Hold));
+        Assert.Equal(ReservationStatus.Expired, reservation.Status);
+        Assert.Null(reservation.ExpiresAt);
+        Assert.Equal(0, stock[id].Reserved);
+        Assert.Equal(10, stock[id].OnHand);
+    }
+
+    [Fact]
+    public void Expire_does_nothing_to_finished_reservations()
+    {
+        var stock = Stock(10);
+        var reservation = Place(stock, (stock.Keys.Single(), 4)).Reservation;
+        reservation.Commit(stock, T1);
+
+        Assert.False(reservation.Expire(stock, T0 + Hold * 2));
+        Assert.Equal(ReservationStatus.Committed, reservation.Status);
+    }
+
+    [Fact]
+    public void Expired_reservation_cannot_be_committed_but_release_is_a_no_op()
+    {
+        var stock = Stock(10);
+        var reservation = Place(stock, (stock.Keys.Single(), 4)).Reservation;
+        reservation.Expire(stock, T0 + Hold);
+
+        Assert.Throws<ReservationStateException>(() => reservation.Commit(stock, T1));
+        reservation.Release(stock, T1);
+        Assert.Equal(ReservationStatus.Expired, reservation.Status);
+    }
+
+    [Fact]
     public void HasSameLines_compares_products_and_quantities()
     {
         var stock = Stock(10, 10);

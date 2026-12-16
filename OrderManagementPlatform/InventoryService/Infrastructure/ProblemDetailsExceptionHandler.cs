@@ -14,8 +14,6 @@ internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService prob
         var problem = exception switch
         {
             DomainException e => Problem(StatusCodes.Status400BadRequest, "Invalid request", e.Message),
-            InsufficientStockException e => WithShortfalls(
-                Problem(StatusCodes.Status409Conflict, "Insufficient stock", e.Message), e.Shortfalls),
             ReservationStateException e => Problem(StatusCodes.Status409Conflict, "Invalid reservation state", e.Message),
             ConflictException e => Problem(StatusCodes.Status409Conflict, "Conflict", e.Message),
             DbUpdateConcurrencyException => Problem(StatusCodes.Status409Conflict, "Concurrent update",
@@ -35,10 +33,4 @@ internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService prob
 
     private static ProblemDetails Problem(int status, string title, string detail) =>
         new() { Status = status, Title = title, Detail = detail };
-
-    private static ProblemDetails WithShortfalls(ProblemDetails problem, IReadOnlyList<StockShortfall> shortfalls)
-    {
-        problem.Extensions["shortfalls"] = shortfalls;
-        return problem;
-    }
 }
