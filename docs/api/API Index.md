@@ -7,6 +7,49 @@ One section per service as endpoints are built. Each service also has a `.http` 
 
 Errors use RFC 7807 problem details (`application/problem+json`): `400` for validation or business rule failures, `404` for unknown ids, `409` for conflicts.
 
+## [[IdentityService]]
+Base URL (local): `http://localhost:5101`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Design: [[ADR-0013 Authentication with IdentityService and JWT]].
+
+Send the access token as `Authorization: Bearer <accessToken>`. `401` means no valid token, `403` means the token lacks the role.
+
+### Token response (login, refresh)
+```json
+{
+  "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiIsInR5cCI6IkpXVCJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "refreshToken": "q3Jm0n7c2c1V...",
+  "refreshTokenExpiresAt": "2026-12-31T10:00:00.123456Z"
+}
+```
+
+### User shape
+```json
+{
+  "id": "01a28373-a2bd-7cbb-953f-d4a50c22b4a5",
+  "email": "alice@example.com",
+  "roles": ["Customer"],
+  "createdAt": "2026-12-17T10:02:03.325285Z"
+}
+```
+
+### Endpoints
+| Method | Route | Auth | Body | Success | Errors |
+|---|---|---|---|---|---|
+| POST | `/api/auth/register` | | `{ email, password }` | 201 + user (role `Customer`), `Location` header | 400 invalid email or weak password (`errors.email` / `errors.password`), 409 email already registered |
+| POST | `/api/auth/login` | | `{ email, password }` | 200 token response | 401 wrong email or password, or account locked |
+| POST | `/api/auth/refresh` | | `{ refreshToken }` | 200 token response with a **new** refresh token | 401 unknown, expired, revoked or reused token |
+| POST | `/api/auth/logout` | | `{ refreshToken }` | 204 (also for unknown tokens) | |
+| GET | `/api/users/me` | signed in | | 200 user | 401 |
+| GET | `/api/users/{id}` | Admin | | 200 user | 401, 403, 404 |
+| GET | `/api/users` | Admin | query: `page` (1), `pageSize` (20, max 100), `search` (part of the email) | 200 `{ items, page, pageSize, totalCount }`, sorted by email | 401, 403 |
+| PUT | `/api/users/{id}/roles` | Admin | `{ roles: ["Customer", "Admin"] }` (replaces all roles) | 200 user | 400 unknown role or removing your own Admin, 401, 403, 404 |
+| GET | `/.well-known/jwks.json` | | | 200 `{ keys: [ { kty, use, alg, kid, n, e } ] }` | |
+| GET | `/.well-known/openid-configuration` | | | 200 `{ issuer, jwks_uri, … }` | |
+| GET | `/health` | | | 200 `Healthy` | 503 `Unhealthy` |
+
+Rules: password at least 8 characters with upper case, lower case and a digit; 5 wrong passwords lock the account for 15 minutes; each refresh token works once, and using one twice revokes every token from that login.
+
 ## [[ProductService]]
 Base URL (local): `http://localhost:5281`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`.
 

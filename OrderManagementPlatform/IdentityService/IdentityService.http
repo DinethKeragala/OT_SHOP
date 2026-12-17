@@ -1,0 +1,66 @@
+@IdentityService_HostAddress = http://localhost:5101
+
+### Register a customer
+POST {{IdentityService_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "Passw0rd!"
+}
+
+### Register the same email again (expect 409)
+POST {{IdentityService_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "Passw0rd!"
+}
+
+### Log in: copy accessToken and refreshToken from the response
+# @name login
+POST {{IdentityService_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "Passw0rd!"
+}
+
+### Who am I
+GET {{IdentityService_HostAddress}}/api/users/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Refresh (each refresh token works once)
+POST {{IdentityService_HostAddress}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.refreshToken}}"
+}
+
+### Log out
+POST {{IdentityService_HostAddress}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.refreshToken}}"
+}
+
+### Log in as the development admin (SeedAdmin in appsettings.Development.json)
+# @name admin
+POST {{IdentityService_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@otshop.local",
+  "password": "Admin123!"
+}
+
+### List users (Admin)
+GET {{IdentityService_HostAddress}}/api/users?search=example
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Public signing keys, for other services
+GET {{IdentityService_HostAddress}}/.well-known/jwks.json

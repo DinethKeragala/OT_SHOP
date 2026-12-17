@@ -54,7 +54,7 @@ flowchart TB
 | Service | Responsibility | Status |
 |---|---|---|
 | API Gateway | Central entry point for client requests and request routing | Scaffolded |
-| Identity Service | User registration, authentication, and authorization | Planned |
+| Identity Service | User registration, authentication, and authorization | Built (other services do not check tokens yet) |
 | Product Service | Product catalogue and pricing management | Built |
 | Cart Service | Shopping cart operations | Planned |
 | Order Service | Order creation and lifecycle management; orchestrates the order saga | Built |
@@ -281,7 +281,7 @@ order-management-platform/
   - [x] Set up PostgreSQL and RabbitMQ.
 
 - [ ] **Phase 2: Core Services**
-  - [ ] Implement Identity Service.
+  - [x] Implement Identity Service.
   - [x] Implement Product Service.
   - [ ] Implement Cart Service.
   - [x] Implement Order Service.
@@ -358,8 +358,14 @@ docker compose up -d
 
 | Container | Port | |
 |---|---|---|
-| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db` and `payment_db`, each with its own login (admin: `postgres` / `postgres`) |
+| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db`, `payment_db` and `identity_db`, each with its own login (admin: `postgres` / `postgres`) |
 | `rabbitmq` | 5672, 15672 | RabbitMQ; management UI at http://localhost:15672 (`otshop` / `otshop`) |
+
+The database init script runs only when the `postgres-data` volume is first created. After a new database is added to `docker/postgres/init-databases.sql`, either recreate the volume (`docker compose down -v`, which deletes all local data) or run the new statements by hand, for example:
+
+```bash
+tail -n 3 docker/postgres/init-databases.sql | docker exec -i otshop-postgres psql -U postgres
+```
 
 ### Run the Services
 
@@ -370,9 +376,12 @@ dotnet run --project OrderManagementPlatform/ProductService --launch-profile htt
 dotnet run --project OrderManagementPlatform/InventoryService --launch-profile http  # http://localhost:5174
 dotnet run --project OrderManagementPlatform/OrderService --launch-profile http      # http://localhost:5074
 dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http    # http://localhost:5093
+dotnet run --project OrderManagementPlatform/IdentityService --launch-profile http   # http://localhost:5101
 ```
 
 Swagger UI is at `/swagger` on each service, and each service folder has a `.http` file with example requests. The Payment Service is a mock: it calls no real provider, approves order totals up to 1000 and declines larger ones, so both the confirm and the cancel path can be tried (see `docs/architecture/PaymentService.md`).
+
+The Identity Service seeds a development admin (`admin@otshop.local` / `Admin123!`) and creates a development signing key in `OrderManagementPlatform/IdentityService/keys/` (git-ignored) on first start. Register and log in with `IdentityService.http` (see `docs/architecture/IdentityService.md`).
 
 ### Run the Tests
 

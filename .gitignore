@@ -136,3 +136,6 @@ graphify-out/
 
 # Claude Code per-user settings
 .claude/settings.local.json
+
+# IdentityService development signing key (created on first start, ADR-0013)
+OrderManagementPlatform/IdentityService/keys/
