@@ -17,6 +17,7 @@ public sealed class RoutingTests(GatewayFactory factory) : IClassFixture<Gateway
     [InlineData("/api/inventory/items/3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a")]
     [InlineData("/api/orders")]
     [InlineData("/api/payments/by-order/3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a")]
+    [InlineData("/api/notifications")]
     public async Task Service_routes_are_forwarded_unchanged(string path)
     {
         var echo = await _client.GetFromJsonAsync<EchoResponse>(path + "?page=2");

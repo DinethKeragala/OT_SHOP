@@ -1,6 +1,6 @@
 ---
 tags: [service]
-status: in-progress
+status: built
 code: OrderManagementPlatform/InventoryService
 ---
 # InventoryService
@@ -8,7 +8,7 @@ code: OrderManagementPlatform/InventoryService
 **Responsibility:** Stock quantities and inventory reservations. The single source of truth for how many units of a product exist and how many are held for orders.
 
 ## Owns
-Database `inventory_db` (PostgreSQL, own container; see [[ADR-0001 Database per service]] and [[ADR-0004 PostgreSQL and RabbitMQ]]). Stock is keyed by the product id from [[ProductService]]; product names and prices are not copied here.
+Database `inventory_db` (PostgreSQL, on the shared local server; see [[ADR-0001 Database per service]] and [[ADR-0012 One local PostgreSQL server]]; [[ADR-0004 PostgreSQL and RabbitMQ]]). Stock is keyed by the product id from [[ProductService]]; product names and prices are not copied here.
 
 **`stock_items`**: one row per product.
 
@@ -87,6 +87,8 @@ One project with folders ([[ADR-0002 Single-project layered service structure]])
 Tests: `OrderManagementPlatform/tests/InventoryService.UnitTests` (domain rules) and `InventoryService.IntegrationTests` (HTTP API, idempotency and concurrent reservations against real PostgreSQL via Testcontainers, see [[ADR-0003 Integration tests with Testcontainers]]; commands and replies over a real RabbitMQ container, with the test playing OrderService).
 
 ## Running locally
+Start [[IdentityService]] first: the API checks access tokens against its public key, and the `.http` file logs in before its other requests ([[ADR-0013 Authentication with IdentityService and JWT]]).
+
 Docker Desktop must be running (see [[ProductService]] for the Docker setup notes).
 
 1. Start the database and broker from the repo root: `docker compose up -d postgres rabbitmq` (PostgreSQL 17 on `localhost:5433`, database `inventory_db`; see [[ADR-0012 One local PostgreSQL server]]). Without the broker the HTTP API still works; messages wait in the outbox.
@@ -102,6 +104,6 @@ New migration: `dotnet ef migrations add <Name> --project InventoryService --out
 - **Idempotent.** Repeating a reservation for the same order returns the stored result (including a stored rejection, even after a restock) and sends the reply again. Same order id with different lines → 409. Commit and release twice → no-op; release of a rejected or expired reservation → no-op.
 - **Concurrency.** Racing requests on the same stock row are detected by `xmin` and retried (up to 5 attempts); the CHECK constraint is the last guard against overselling.
 - **Expiry** is a safety net: OrderService's own timeouts are shorter than the hold, so it normally commits or releases first ([[ADR-0010 Saga timeouts and reservation expiry]]). A commit that arrives after expiry is dead-lettered.
-- **Planned:** stock movement history; route through [[ApiGateway]]; auth.
+- **Planned:** stock movement history.
 
 Back to [[Overview]]

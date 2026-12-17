@@ -16,6 +16,7 @@ Errors use RFC 7807 problem details (`application/problem+json`): `400` for vali
 | [[OrderService]] | Any signed-in user, for their own orders; `Admin` for all orders |
 | [[PaymentService]] | `Admin` |
 | [[CartService]] | Any signed-in user, for their own cart only |
+| [[NotificationService]] | `Admin` |
 
 ## [[IdentityService]]
 Base URL (local): `http://localhost:5101`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Design: [[ADR-0013 Authentication with IdentityService and JWT]].
@@ -211,6 +212,32 @@ Names and prices are ProductService's current ones, for display; the order is pr
 | DELETE | `/api/cart` | | 204 (also when already empty) | 401 |
 | POST | `/api/cart/checkout` | | 202 + the order as OrderService returned it, `Location: /api/orders/{id}`; ordered items leave the cart | 400 empty cart, or OrderService's own 4xx problem passed on unchanged (cart kept); 401; 503 OrderService unavailable (cart kept) |
 | GET | `/health` | | 200 `Healthy` | 503 `Unhealthy` |
+
+## [[NotificationService]]
+Base URL (local): `http://localhost:5130`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Emails are sent from `order.confirmed` / `order.cancelled` events ([[ADR-0015 Email notifications over SMTP]]); this API only shows what happened.
+
+### Notification shape
+```json
+{
+  "id": "01a28519-3b40-7c2e-9d11-6f0a5be4c912",
+  "orderId": "01a28519-2481-7407-a789-fe4154540bd9",
+  "type": "OrderCancelled",
+  "recipient": "alice@example.com",
+  "subject": "Your order 01a28519 was cancelled",
+  "status": "Sent",
+  "attempts": 1,
+  "lastError": null,
+  "createdAt": "2026-12-17T10:00:05.123456Z",
+  "sentAt": "2026-12-17T10:00:05.234567Z"
+}
+```
+`type`: `OrderConfirmed`, `OrderCancelled`. `status`: `Pending` (not sent yet or waiting for a retry), `Sent`, `Failed`.
+
+### Endpoints
+| Method | Route | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/notifications?orderId={orderId}` | | 200 array of notifications, oldest first (empty if none) | 400 no `orderId`, 401, 403 |
+| GET | `/health` | | 200 `Healthy` (or `Degraded` without RabbitMQ) | 503 `Unhealthy` |
 
 ## [[PaymentService]]
 Base URL (local): `http://localhost:5093`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. **Mock:** no real provider is called ([[ADR-0011 Mock payment service]]).

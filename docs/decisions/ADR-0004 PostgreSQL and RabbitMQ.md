@@ -1,6 +1,6 @@
 ---
 tags: [adr, database, messaging]
-status: proposed
+status: accepted
 date: 2026-12-15
 ---
 # ADR-0004: PostgreSQL for service databases, RabbitMQ for messaging

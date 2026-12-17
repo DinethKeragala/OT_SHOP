@@ -1,6 +1,6 @@
 ---
 tags: [service]
-status: in-progress
+status: built
 code: OrderManagementPlatform/OrderService
 ---
 # OrderService
@@ -8,7 +8,7 @@ code: OrderManagementPlatform/OrderService
 **Responsibility:** Order creation and lifecycle; orchestrates the [[Order Saga]] ([[ADR-0007 Order saga orchestration]]).
 
 ## Owns
-Database `order_db` (PostgreSQL, own container; see [[ADR-0001 Database per service]]).
+Database `order_db` (PostgreSQL, on the shared local server; see [[ADR-0001 Database per service]] and [[ADR-0012 One local PostgreSQL server]]).
 
 **`orders`** + **`order_lines`**
 
@@ -72,13 +72,15 @@ One project with folders ([[ADR-0002 Single-project layered service structure]])
 Tests: `OrderService.UnitTests` (order rules and saga steps) and `OrderService.IntegrationTests` (API and full saga over a real broker and database; the tests play InventoryService and PaymentService and fake ProductService).
 
 ## Running locally
+Start [[IdentityService]] first: the API checks access tokens against its public key, and the `.http` file logs in before its other requests ([[ADR-0013 Authentication with IdentityService and JWT]]).
+
 1. `docker compose up -d postgres rabbitmq` (PostgreSQL 17 on `localhost:5433`, database `order_db`; see [[ADR-0012 One local PostgreSQL server]]).
-2. Run [[ProductService]] (5281), [[InventoryService]] (5174) and [[PaymentService]] (5093), then `dotnet run --project OrderManagementPlatform/OrderService --launch-profile http` (http://localhost:5074, Swagger at `/swagger`).
+2. Run [[IdentityService]] (5101), [[ProductService]] (5281), [[InventoryService]] (5174) and [[PaymentService]] (5093), then `dotnet run --project OrderManagementPlatform/OrderService --launch-profile http` (http://localhost:5074, Swagger at `/swagger`).
 3. Try `OrderService/OrderService.http`. Settings: `Services:ProductService` (base URL), `Saga:StockTimeout` (5 min), `Saga:PaymentTimeout` (10 min), `RabbitMq:*`.
 
 ## Notes
 - **Payments are mocked** ([[ADR-0011 Mock payment service]]): totals up to 1000 are approved, larger totals are declined. Place a bigger order to see the cancel path. If PaymentService is not running, `payment.process` stays in the outbox (no queue is bound, so the broker returns it), is retried every minute, and the order is cancelled by the payment timeout.
 - **Payment after cancellation** (for example after a timeout) is logged as an error: it would need a refund, which the mock does not do.
-- **Planned:** idempotent order placement (`Idempotency-Key` header), customer identity (auth), route through [[ApiGateway]].
+- **Planned:** idempotent order placement (`Idempotency-Key` header); it would also make cart checkout safe to retry ([[ADR-0014 Cart checkout through OrderService over HTTP]]).
 
 Back to [[Overview]]

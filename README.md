@@ -24,6 +24,7 @@ flowchart TB
     Gateway --> Product[Product Service]
     Gateway --> Cart[Cart Service]
     Gateway --> Order[Order Service]
+    Gateway -. admin APIs .-> Inventory & Payment & Notification
 
     Identity --> IdentityDB[(Identity DB)]
     Product --> ProductDB[(Product DB)]
@@ -31,6 +32,8 @@ flowchart TB
     Order --> OrderDB[(Order DB)]
 
     Order -. prices at placement, HTTP .-> Product
+    Cart -. product details, HTTP .-> Product
+    Cart -. checkout, HTTP .-> Order
 
     Order -- commands --> RabbitMQ[RabbitMQ Message Broker]
     RabbitMQ -- replies --> Order
@@ -41,13 +44,17 @@ flowchart TB
 
     Inventory --> InventoryDB[(Inventory DB)]
     Payment --> PaymentDB[(Payment DB)]
+    Notification --> NotificationDB[(Notification DB)]
+    Notification -- email, SMTP --> Mail[Mail server]
 
     Inventory -- events --> RabbitMQ
     Payment -- events --> RabbitMQ
 
-    Product --> Redis[(Redis Cache)]
-    Cart --> Redis
+    Product -.-> Redis[(Redis Cache, planned)]
+    Cart -.-> Redis
 ```
+
+Every service checks the caller's access token itself, using the Identity Service's public key; the gateway only routes. Dotted arrows to Redis are planned (roadmap Phase 5).
 
 ### Services
 
@@ -60,7 +67,7 @@ flowchart TB
 | Order Service | Order creation and lifecycle management; orchestrates the order saga | Built |
 | Inventory Service | Stock management and inventory reservations | Built |
 | Payment Service | Payment processing and transaction management | Mock (fake gateway, no real provider) |
-| Notification Service | Asynchronous customer notifications | Planned |
+| Notification Service | Asynchronous customer notifications (order emails over SMTP) | Built |
 
 ---
 
@@ -182,12 +189,16 @@ sequenceDiagram
             O->>R: inventory.release (compensation)
             O->>O: Cancel Order
             O-->>R: order.cancelled
+            R-->>N: order.cancelled
+            N->>N: Send Notification
         end
     else Inventory Unavailable
         I-->>R: inventory.reservation-failed
         R-->>O: inventory.reservation-failed
         O->>O: Cancel Order
         O-->>R: order.cancelled
+        R-->>N: order.cancelled
+        N->>N: Send Notification
     end
 ```
 
@@ -350,7 +361,7 @@ cd order-management-platform
 
 ### Start the Infrastructure
 
-Docker Compose runs one PostgreSQL server (one database per service) and the message broker. Local development credentials are in `docker-compose.yml` and `docker/postgres/init-databases.sql`:
+Docker Compose runs one PostgreSQL server (one database per service), the message broker and a local mail server. Local development credentials are in `docker-compose.yml` and `docker/postgres/init-databases.sql`:
 
 ```bash
 docker compose up -d
@@ -358,8 +369,9 @@ docker compose up -d
 
 | Container | Port | |
 |---|---|---|
-| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db`, `payment_db`, `identity_db` and `cart_db`, each with its own login (admin: `postgres` / `postgres`) |
+| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db`, `payment_db`, `identity_db`, `cart_db` and `notification_db`, each with its own login (admin: `postgres` / `postgres`) |
 | `rabbitmq` | 5672, 15672 | RabbitMQ; management UI at http://localhost:15672 (`otshop` / `otshop`) |
+| `mailpit` | 1025, 8025 | Local SMTP server: catches every email the Notification Service sends; inbox at http://localhost:8025 |
 
 The database init script runs only when the `postgres-data` volume is first created. After a new database is added to `docker/postgres/init-databases.sql`, either recreate the volume (`docker compose down -v`, which deletes all local data) or run the new statements by hand, for example:
 
@@ -369,27 +381,62 @@ tail -n 3 docker/postgres/init-databases.sql | docker exec -i otshop-postgres ps
 
 ### Run the Services
 
-Each service applies its database migrations on startup in Development:
+Start the Identity Service first: every other service checks access tokens against its public key. Each service applies its database migrations on startup in Development. Run each command in its own terminal:
 
 ```bash
-dotnet run --project OrderManagementPlatform/ProductService --launch-profile http    # http://localhost:5281
-dotnet run --project OrderManagementPlatform/InventoryService --launch-profile http  # http://localhost:5174
-dotnet run --project OrderManagementPlatform/OrderService --launch-profile http      # http://localhost:5074
-dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http    # http://localhost:5093
-dotnet run --project OrderManagementPlatform/IdentityService --launch-profile http   # http://localhost:5101
-dotnet run --project OrderManagementPlatform/CartService --launch-profile http       # http://localhost:5120
-dotnet run --project OrderManagementPlatform/ApiGateway --launch-profile http        # http://localhost:5152 (entry point for clients)
+dotnet run --project OrderManagementPlatform/IdentityService --launch-profile http     # http://localhost:5101
+dotnet run --project OrderManagementPlatform/ProductService --launch-profile http      # http://localhost:5281
+dotnet run --project OrderManagementPlatform/InventoryService --launch-profile http    # http://localhost:5174
+dotnet run --project OrderManagementPlatform/OrderService --launch-profile http        # http://localhost:5074
+dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http      # http://localhost:5093
+dotnet run --project OrderManagementPlatform/CartService --launch-profile http         # http://localhost:5120
+dotnet run --project OrderManagementPlatform/NotificationService --launch-profile http # http://localhost:5130
+dotnet run --project OrderManagementPlatform/ApiGateway --launch-profile http          # http://localhost:5152 (entry point for clients)
 ```
 
-Swagger UI is at `/swagger` on each service, and each service folder has a `.http` file with example requests. The Payment Service is a mock: it calls no real provider, approves order totals up to 1000 and declines larger ones, so both the confirm and the cancel path can be tried (see `docs/architecture/PaymentService.md`).
+Swagger UI is at `/swagger` on each service, and each service folder has a `.http` file with example requests (each logs in first).
 
-The Identity Service seeds a development admin (`admin@otshop.local` / `Admin123!`) and creates a development signing key in `OrderManagementPlatform/IdentityService/keys/` (git-ignored) on first start. Register and log in with `IdentityService.http` (see `docs/architecture/IdentityService.md`).
+- **Identity:** the Identity Service seeds a development admin (`admin@otshop.local` / `Admin123!`) and creates a development signing key in `OrderManagementPlatform/IdentityService/keys/` (git-ignored) on first start.
+- **Access:** reading products needs no token; changing products and stock, and reading payments and notifications, needs the `Admin` role; carts and orders need a signed-in user and are private to them.
+- **Gateway:** clients call the API Gateway, which forwards `/api/...` paths to the right service (see `docs/architecture/ApiGateway.md`).
+- **Payments are mocked:** no real provider is called; order totals up to 1000 are approved and larger ones declined, so both the confirm and the cancel path can be tried (see `docs/architecture/PaymentService.md`).
+- **Emails** go to Mailpit: open http://localhost:8025.
 
-Every service checks the access token (`Authorization: Bearer …`), fetching IdentityService's public key, so start the Identity Service first. Reading products needs no token; changing products, stock and payments needs the `Admin` role; orders need a signed-in user. Clients call the API Gateway, which forwards `/api/...` paths to the right service (see `docs/architecture/ApiGateway.md`).
+### Try the Whole Flow
+
+Everything goes through the gateway. With `curl` and `jq` in a bash shell:
+
+```bash
+GW=http://localhost:5152
+
+# 1. Admin: log in, create a product and put 20 in stock.
+ADMIN=$(curl -s $GW/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@otshop.local","password":"Admin123!"}' | jq -r .accessToken)
+PRODUCT=$(curl -s $GW/api/products -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+  -d '{"sku":"KB-001","name":"Mechanical keyboard","price":89.90,"currency":"USD"}' | jq -r .id)
+curl -s $GW/api/inventory/items -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+  -d "{\"productId\":\"$PRODUCT\",\"quantity\":20}"
+
+# 2. Customer: register, log in, fill the cart.
+curl -s $GW/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"alice@example.com","password":"Passw0rd!"}'
+ALICE=$(curl -s $GW/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"alice@example.com","password":"Passw0rd!"}' | jq -r .accessToken)
+curl -s $GW/api/cart/items -H "Authorization: Bearer $ALICE" -H 'Content-Type: application/json' \
+  -d "{\"productId\":\"$PRODUCT\",\"quantity\":2}"
+
+# 3. Check out: 202 with the order (AwaitingStock); the saga finishes it in the background.
+ORDER=$(curl -s -X POST $GW/api/cart/checkout -H "Authorization: Bearer $ALICE" | jq -r .id)
+
+# 4. A few seconds later the order is Confirmed, and the email is in Mailpit (http://localhost:8025).
+curl -s $GW/api/orders/$ORDER -H "Authorization: Bearer $ALICE" | jq '{status, total, cancellationReason}'
+```
+
+Add 12 keyboards instead of 2 (a total above 1000) to see the cancel path: the mock payment declines it, the stock is released, the order is `Cancelled`, and a cancellation email arrives. The SKU must be new each time you run step 1.
 
 ### Run the Tests
 
-Docker must be running: integration tests start throwaway PostgreSQL and RabbitMQ containers.
+Docker must be running: integration tests start throwaway PostgreSQL, RabbitMQ and Mailpit containers.
 
 ```bash
 dotnet test OrderManagementPlatform/OrderManagementPlatform.slnx

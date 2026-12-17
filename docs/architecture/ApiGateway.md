@@ -21,6 +21,7 @@ Base URL (local): `http://localhost:5152`.
 | `/api/orders/**` | [[OrderService]] (5074) |
 | `/api/cart/**` | [[CartService]] (5120) |
 | `/api/payments/**` | [[PaymentService]] (5093) |
+| `/api/notifications/**` | [[NotificationService]] (5130) |
 | `/health` | The gateway itself |
 
 Anything else is `404`. Path, query, body and headers (including `Authorization`) are passed on unchanged; YARP adds `X-Forwarded-*` headers. A service that is down gives `502`.

@@ -1,6 +1,6 @@
 # Local development infrastructure.
 # One PostgreSQL server holds a separate database per service (ADR-0001, ADR-0012);
-# services exchange events through RabbitMQ (ADR-0004).
+# services exchange events through RabbitMQ (ADR-0004); Mailpit catches the emails NotificationService sends (ADR-0015).
 # New service databases are added to docker/postgres/init-databases.sql.
 # Credentials here are for local development only.
 
@@ -9,7 +9,7 @@ services:
     image: postgres:17
     container_name: otshop-postgres
     # One server, one database per service (ADR-0001, ADR-0012). The init script creates
-    # product_db, inventory_db, order_db, payment_db, identity_db and cart_db, each owned by its service's own login.
+    # product_db, inventory_db, order_db, payment_db, identity_db, cart_db and notification_db, each owned by its service's own login.
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -45,6 +45,16 @@ services:
       interval: 10s
       timeout: 10s
       retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: otshop-mailpit
+    # Local SMTP server that keeps every email instead of delivering it (ADR-0015).
+    # NotificationService sends to port 1025; read the emails at http://localhost:8025.
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web inbox
     restart: unless-stopped
 
 volumes:

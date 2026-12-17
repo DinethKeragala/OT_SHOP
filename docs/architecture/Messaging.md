@@ -33,7 +33,7 @@ flowchart LR
 | `<service>-service.retry` | Failed messages wait here (per-message TTL), then return to the main queue |
 | `<service>-service.dlq` | Messages that failed every attempt or can never succeed; check them in the management UI |
 
-- Built today: `inventory-service` (commands `inventory.reserve`, `.commit`, `.release`) and `order-service` (events `inventory.reserved`, `.reservation-failed`, `.reservation-expired`, `payment.completed`, `payment.failed`) and `payment-service` (command `payment.process`, [[PaymentService]]). `notification-service` does not exist yet.
+- Built today: `inventory-service` (commands `inventory.reserve`, `.commit`, `.release`) and `order-service` (events `inventory.reserved`, `.reservation-failed`, `.reservation-expired`, `payment.completed`, `payment.failed`) and `payment-service` (command `payment.process`, [[PaymentService]]) and `notification-service` (events `order.confirmed`, `order.cancelled`, [[NotificationService]]).
 - Local broker: `rabbitmq` container in `docker-compose.yml` (AMQP 5672, management UI http://localhost:15672).
 
 ## Message format

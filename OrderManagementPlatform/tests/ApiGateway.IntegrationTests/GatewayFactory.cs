@@ -11,7 +11,7 @@ namespace ApiGateway.IntegrationTests;
 /// </summary>
 public sealed class GatewayFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public static readonly string[] Clusters = ["identity", "product", "inventory", "order", "payment"];
+    public static readonly string[] Clusters = ["identity", "product", "inventory", "order", "payment", "notification"];
     public const string DownCluster = "cart";
 
     private readonly WebApplication _stub = CreateStub();

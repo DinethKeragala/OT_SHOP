@@ -1,6 +1,6 @@
 ---
 tags: [architecture, saga, messaging]
-status: in-progress
+status: built
 ---
 # Order saga
 
@@ -53,7 +53,8 @@ Order states and transitions: [[OrderService]].
 
 ## Status
 - Built: contracts, messaging library, [[InventoryService]] consumers and expiry, [[OrderService]] orchestrator with timeouts, and a mock [[PaymentService]] ([[ADR-0011 Mock payment service]]). Checked end to end with all four services: an order total of 1000 or less is `Confirmed`; a larger total is declined, the order is `Cancelled` and its stock released.
+- After the saga: `order.confirmed` / `order.cancelled` carry the customer and amount, and [[NotificationService]] emails the customer ([[ADR-0015 Email notifications over SMTP]]). Orders usually start from [[CartService]] checkout ([[ADR-0014 Cart checkout through OrderService over HTTP]]).
 
 ## Open questions
 - Refunds: what happens when `payment.completed` arrives for an order already cancelled (logged as an error today). The mock PaymentService has no refunds.
-- Idempotent order placement: a client retrying `POST /api/orders` creates a second order (`Idempotency-Key` planned).
+- Idempotent order placement: a client retrying `POST /api/orders`, or a cart checkout retried after a timeout, creates a second order (`Idempotency-Key` planned).

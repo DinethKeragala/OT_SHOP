@@ -1,6 +1,6 @@
 ---
 tags: [service]
-status: in-progress
+status: built
 code: OrderManagementPlatform/PaymentService
 ---
 # PaymentService
@@ -8,7 +8,7 @@ code: OrderManagementPlatform/PaymentService
 **Responsibility:** Charges orders for the [[Order Saga]] and records the result. **This is a mock:** no real payment provider is called. A fake gateway approves or declines each charge using a fixed rule ([[ADR-0011 Mock payment service]]).
 
 ## Owns
-Database `payment_db` (PostgreSQL, own container; see [[ADR-0001 Database per service]]).
+Database `payment_db` (PostgreSQL, on the shared local server; see [[ADR-0001 Database per service]] and [[ADR-0012 One local PostgreSQL server]]).
 
 **`payments`**: one row per order.
 
@@ -62,6 +62,8 @@ One project with folders ([[ADR-0002 Single-project layered service structure]])
 Tests: `PaymentService.UnitTests` (mock gateway rule) and `PaymentService.IntegrationTests` (over a real broker and database: approved, declined, invalid, duplicate command, 404, health).
 
 ## Running locally
+Start [[IdentityService]] first: the API checks access tokens against its public key, and the `.http` file logs in before its other requests ([[ADR-0013 Authentication with IdentityService and JWT]]).
+
 1. `docker compose up -d postgres rabbitmq` (PostgreSQL 17 on `localhost:5433`, database `payment_db`; see [[ADR-0012 One local PostgreSQL server]]).
 2. `dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http` (http://localhost:5093, Swagger at `/swagger`).
 3. Place an order through [[OrderService]] and read its payment with `PaymentService/PaymentService.http`.

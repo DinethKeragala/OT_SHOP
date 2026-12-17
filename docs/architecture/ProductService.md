@@ -1,6 +1,6 @@
 ---
 tags: [service]
-status: in-progress
+status: built
 code: OrderManagementPlatform/ProductService
 ---
 # ProductService
@@ -8,7 +8,7 @@ code: OrderManagementPlatform/ProductService
 **Responsibility:** Product catalogue and pricing. The single source of truth for what a product is and what it costs now.
 
 ## Owns
-Database `product_db` (PostgreSQL, own container; see [[ADR-0001 Database per service]]).
+Database `product_db` (PostgreSQL, on the shared local server; see [[ADR-0001 Database per service]] and [[ADR-0012 One local PostgreSQL server]]).
 
 | Product field | Notes |
 |---|---|
@@ -39,7 +39,7 @@ Base route `/api/products`. Details and error codes: [[API Index]].
 | GET | `/health` | Health check (includes the database) |
 
 ## Publishes events
-None yet. Planned for roadmap Phase 3 (RabbitMQ): `ProductCreated`, `ProductPriceChanged`, `ProductDeactivated`.
+None yet. Candidates: `ProductCreated`, `ProductPriceChanged`, `ProductDeactivated`; they would let InventoryService create stock rows by itself and OrderService or CartService keep a local product copy ([[ADR-0009 Order prices from ProductService]]).
 
 ## Consumes events
 None.
@@ -54,6 +54,8 @@ One project with folders ([[ADR-0002 Single-project layered service structure]])
 Tests: `OrderManagementPlatform/tests/ProductService.UnitTests` (domain rules) and `ProductService.IntegrationTests` (HTTP API against real PostgreSQL via Testcontainers, see [[ADR-0003 Integration tests with Testcontainers]]).
 
 ## Running locally
+Start [[IdentityService]] first: the API checks access tokens against its public key, and the `.http` file logs in before its other requests ([[ADR-0013 Authentication with IdentityService and JWT]]).
+
 Docker: Docker Desktop with the WSL2 backend. The same engine serves PowerShell and the Ubuntu WSL shell, so the commands below work from either. Docker Desktop must be running.
 
 1. Start the database from the repo root: `docker compose up -d postgres` (PostgreSQL 17 on `localhost:5433`, database `product_db`; see [[ADR-0012 One local PostgreSQL server]]).
@@ -68,6 +70,6 @@ New migration: `dotnet ef migrations add <Name> --project ProductService --outpu
 - **Price on orders.** [[OrderService]] copies the price and currency onto the order line when the order is placed; later price changes don't affect existing orders.
 - **Concurrency.** Two updates racing on the same product: the second fails with 409 (`xmin` check).
 - **Timestamps** are truncated to microseconds to match PostgreSQL precision.
-- **Planned:** Redis read cache for product reads (README diagram, roadmap Phase 5); route through [[ApiGateway]]; auth.
+- **Planned:** Redis read cache for product reads (README diagram, roadmap Phase 5).
 
 Back to [[Overview]]
