@@ -56,7 +56,7 @@ flowchart TB
 | API Gateway | Central entry point for client requests and request routing | Built (YARP) |
 | Identity Service | User registration, authentication, and authorization | Built |
 | Product Service | Product catalogue and pricing management | Built |
-| Cart Service | Shopping cart operations | Planned |
+| Cart Service | Shopping cart operations and checkout | Built |
 | Order Service | Order creation and lifecycle management; orchestrates the order saga | Built |
 | Inventory Service | Stock management and inventory reservations | Built |
 | Payment Service | Payment processing and transaction management | Mock (fake gateway, no real provider) |
@@ -280,10 +280,10 @@ order-management-platform/
   - [x] Configure Docker Compose.
   - [x] Set up PostgreSQL and RabbitMQ.
 
-- [ ] **Phase 2: Core Services**
+- [x] **Phase 2: Core Services**
   - [x] Implement Identity Service.
   - [x] Implement Product Service.
-  - [ ] Implement Cart Service.
+  - [x] Implement Cart Service.
   - [x] Implement Order Service.
   - [x] Configure JWT authentication and authorization.
 
@@ -358,7 +358,7 @@ docker compose up -d
 
 | Container | Port | |
 |---|---|---|
-| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db`, `payment_db` and `identity_db`, each with its own login (admin: `postgres` / `postgres`) |
+| `postgres` | 5433 | PostgreSQL 17 with `product_db`, `inventory_db`, `order_db`, `payment_db`, `identity_db` and `cart_db`, each with its own login (admin: `postgres` / `postgres`) |
 | `rabbitmq` | 5672, 15672 | RabbitMQ; management UI at http://localhost:15672 (`otshop` / `otshop`) |
 
 The database init script runs only when the `postgres-data` volume is first created. After a new database is added to `docker/postgres/init-databases.sql`, either recreate the volume (`docker compose down -v`, which deletes all local data) or run the new statements by hand, for example:
@@ -377,6 +377,7 @@ dotnet run --project OrderManagementPlatform/InventoryService --launch-profile h
 dotnet run --project OrderManagementPlatform/OrderService --launch-profile http      # http://localhost:5074
 dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http    # http://localhost:5093
 dotnet run --project OrderManagementPlatform/IdentityService --launch-profile http   # http://localhost:5101
+dotnet run --project OrderManagementPlatform/CartService --launch-profile http       # http://localhost:5120
 dotnet run --project OrderManagementPlatform/ApiGateway --launch-profile http        # http://localhost:5152 (entry point for clients)
 ```
 

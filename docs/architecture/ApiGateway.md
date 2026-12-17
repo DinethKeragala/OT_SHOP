@@ -19,7 +19,7 @@ Base URL (local): `http://localhost:5152`.
 | `/api/products/**` | [[ProductService]] (5281) |
 | `/api/inventory/**` | [[InventoryService]] (5174) |
 | `/api/orders/**` | [[OrderService]] (5074) |
-| `/api/cart/**` | CartService (5120, not built yet: `502`) |
+| `/api/cart/**` | [[CartService]] (5120) |
 | `/api/payments/**` | [[PaymentService]] (5093) |
 | `/health` | The gateway itself |
 

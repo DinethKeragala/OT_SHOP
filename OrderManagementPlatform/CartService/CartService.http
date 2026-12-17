@@ -1,0 +1,58 @@
+@CartService_HostAddress = http://localhost:5120
+# Create a product in ProductService and its stock in InventoryService first (see their .http files),
+# then put the product id here.
+@productId = 3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a
+
+### Register a customer (once; 409 afterwards is fine)
+POST http://localhost:5101/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "shopper@example.com",
+  "password": "Passw0rd!"
+}
+
+### Log in as that customer (IdentityService must be running)
+# @name customer
+POST http://localhost:5101/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "shopper@example.com",
+  "password": "Passw0rd!"
+}
+
+### My cart (empty at first)
+GET {{CartService_HostAddress}}/api/cart
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### Add 2 units (adding the same product again adds to its line)
+POST {{CartService_HostAddress}}/api/cart/items
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "quantity": 2
+}
+
+### Set the quantity to 3 (0 removes the product)
+PUT {{CartService_HostAddress}}/api/cart/items/{{productId}}
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "quantity": 3
+}
+
+### Check out: 202 with the order; follow Location (through the gateway) for its outcome
+POST {{CartService_HostAddress}}/api/cart/checkout
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### Remove one product
+DELETE {{CartService_HostAddress}}/api/cart/items/{{productId}}
+Authorization: Bearer {{customer.response.body.$.accessToken}}
+
+### Empty the cart
+DELETE {{CartService_HostAddress}}/api/cart
+Authorization: Bearer {{customer.response.body.$.accessToken}}

@@ -15,6 +15,7 @@ Errors use RFC 7807 problem details (`application/problem+json`): `400` for vali
 | [[InventoryService]] | `Admin` |
 | [[OrderService]] | Any signed-in user, for their own orders; `Admin` for all orders |
 | [[PaymentService]] | `Admin` |
+| [[CartService]] | Any signed-in user, for their own cart only |
 
 ## [[IdentityService]]
 Base URL (local): `http://localhost:5101`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Design: [[ADR-0013 Authentication with IdentityService and JWT]].
@@ -180,6 +181,36 @@ Base URL (local): `http://localhost:5074`. OpenAPI: `/openapi/v1.json`. Swagger 
 | GET | `/health` | | 200 `Healthy` (or `Degraded` without RabbitMQ) | 503 `Unhealthy` |
 
 Prices, SKUs and names are read from ProductService when the order is placed and copied onto the lines ([[ADR-0009 Order prices from ProductService]]).
+
+## [[CartService]]
+Base URL (local): `http://localhost:5120`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Every endpoint works on the caller's own cart. Design: [[ADR-0014 Cart checkout through OrderService over HTTP]].
+
+### Cart shape
+```json
+{
+  "lines": [
+    { "productId": "3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a", "quantity": 2, "sku": "KB-001", "name": "Mechanical keyboard",
+      "unitPrice": 45.50, "currency": "USD", "lineTotal": 91.00, "available": true }
+  ],
+  "itemCount": 2,
+  "total": 91.00,
+  "currency": "USD",
+  "productDetailsAvailable": true,
+  "updatedAt": "2026-12-17T10:00:00.123456Z"
+}
+```
+Names and prices are ProductService's current ones, for display; the order is priced again at checkout. `available: false` means the product no longer exists or is no longer sold (it is left out of `total`). If ProductService cannot be reached, `productDetailsAvailable` is false and the product fields and `total` are null. `total` is also null if products use different currencies.
+
+### Endpoints
+| Method | Route | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/cart` | | 200 cart | 401 |
+| POST | `/api/cart/items` | `{ productId, quantity }` (1–1000; added to the product's line if already there) | 200 cart | 400 unknown or discontinued product, invalid quantity, more than 50 products or 1000 units; 401; 409 changed by another request; 503 ProductService unavailable |
+| PUT | `/api/cart/items/{productId}` | `{ quantity }` (0–1000; 0 removes) | 200 cart | same as POST |
+| DELETE | `/api/cart/items/{productId}` | | 200 cart | 401, 404 not in the cart |
+| DELETE | `/api/cart` | | 204 (also when already empty) | 401 |
+| POST | `/api/cart/checkout` | | 202 + the order as OrderService returned it, `Location: /api/orders/{id}`; ordered items leave the cart | 400 empty cart, or OrderService's own 4xx problem passed on unchanged (cart kept); 401; 503 OrderService unavailable (cart kept) |
+| GET | `/health` | | 200 `Healthy` | 503 `Unhealthy` |
 
 ## [[PaymentService]]
 Base URL (local): `http://localhost:5093`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. **Mock:** no real provider is called ([[ADR-0011 Mock payment service]]).

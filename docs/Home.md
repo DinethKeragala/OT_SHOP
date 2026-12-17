@@ -13,6 +13,7 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 ## Services
 - [[ApiGateway]]
 - [[IdentityService]]
+- [[CartService]]
 - [[ProductService]]
 - [[InventoryService]]
 - [[OrderService]]
@@ -32,6 +33,7 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 - [[ADR-0011 Mock payment service]]
 - [[ADR-0012 One local PostgreSQL server]]
 - [[ADR-0013 Authentication with IdentityService and JWT]]
+- [[ADR-0014 Cart checkout through OrderService over HTTP]]
 
 ## API
 - [[API Index]]
