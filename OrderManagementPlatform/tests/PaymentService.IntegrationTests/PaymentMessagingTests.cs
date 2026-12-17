@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using PaymentService.Application;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using TestSupport;
 
 namespace PaymentService.IntegrationTests;
 
@@ -17,7 +18,7 @@ public sealed class PaymentMessagingTests(PaymentApiFactory factory) : IAsyncLif
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Admin());
     private IChannel _channel = null!;
     private readonly ConcurrentDictionary<Guid, ConcurrentQueue<(string Name, byte[] Body)>> _replies = new();
 
@@ -144,5 +145,15 @@ public sealed class PaymentMessagingTests(PaymentApiFactory factory) : IAsyncLif
     {
         var response = await _client.GetAsync("/health");
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Payments_api_is_for_admins_only()
+    {
+        var url = $"/api/payments/by-order/{Guid.NewGuid()}";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await factory.CreateClient().WithToken(factory.Tokens.Customer()).GetAsync(url)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/health")).StatusCode);
     }
 }

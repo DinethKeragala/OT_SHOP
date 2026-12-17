@@ -2,8 +2,19 @@
 @productId = 3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a
 @orderId = 7b8e9f10-1112-4314-9516-a7b8c9d0e1f2
 
+### Log in as the development admin first (IdentityService must be running)
+# @name admin
+POST http://localhost:5101/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@otshop.local",
+  "password": "Admin123!"
+}
+
 ### Create stock for a product (product id comes from ProductService)
 POST {{InventoryService_HostAddress}}/api/inventory/items
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -13,6 +24,7 @@ Content-Type: application/json
 
 ### Create it again (expect 409)
 POST {{InventoryService_HostAddress}}/api/inventory/items
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -22,12 +34,15 @@ Content-Type: application/json
 
 ### Get stock for one product
 GET {{InventoryService_HostAddress}}/api/inventory/items/{{productId}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Get stock for several products (unknown ids are left out)
 GET {{InventoryService_HostAddress}}/api/inventory/items?productIds={{productId}}&productIds=00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Restock
 POST {{InventoryService_HostAddress}}/api/inventory/items/{{productId}}/adjustments
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -36,6 +51,7 @@ Content-Type: application/json
 
 ### Reserve stock for an order (all lines or none)
 POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -47,6 +63,7 @@ Content-Type: application/json
 
 ### Same request again (expect 200 with the same reservation)
 POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -58,6 +75,7 @@ Content-Type: application/json
 
 ### More than available (expect 409 with shortfalls)
 POST {{InventoryService_HostAddress}}/api/inventory/reservations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -69,12 +87,16 @@ Content-Type: application/json
 
 ### Get the reservation
 GET {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Order confirmed: commit (units leave stock)
 POST {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}/commit
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Order cancelled: release (units become available again; 409 after a commit)
 POST {{InventoryService_HostAddress}}/api/inventory/reservations/{{orderId}}/release
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Health
 GET {{InventoryService_HostAddress}}/health
+Authorization: Bearer {{admin.response.body.$.accessToken}}

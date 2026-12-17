@@ -36,7 +36,7 @@ So locally, an order total of 1000 or less is `Confirmed`, and a total above 100
 | GET | `/api/payments/by-order/{orderId}` | 200 payment | 404 |
 | GET | `/health` | 200 `Healthy` (or `Degraded` without RabbitMQ) | 503 |
 
-Payments are only created through messages. There is no endpoint to charge. Shapes: [[API Index]].
+Payments are only created through messages. There is no endpoint to charge. `/api/payments/…` needs the `Admin` role ([[ADR-0013 Authentication with IdentityService and JWT]]). Shapes: [[API Index]].
 
 ## Consumes
 Queue `payment-service`: command `payment.process` (`orderId`, `amount`, `currency`). See [[Messaging]].

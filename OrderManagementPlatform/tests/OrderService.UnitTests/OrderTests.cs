@@ -8,6 +8,7 @@ public class OrderTests
     private static readonly DateTime T1 = T0.AddMinutes(1);
     private static readonly TimeSpan StockTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan PaymentTimeout = TimeSpan.FromMinutes(10);
+    private static readonly OrderCustomer Customer = new(Guid.NewGuid(), "alice@example.com");
 
     private static ProductSnapshot Product(decimal price = 10m, string currency = "USD", bool active = true) =>
         new(Guid.NewGuid(), "SKU-" + Guid.NewGuid().ToString("N")[..6], "Product", price, currency, active);
@@ -18,7 +19,7 @@ public class OrderTests
     private static Order NewOrder()
     {
         var p = Product(25m);
-        return Order.Place([(p.ProductId, 2)], Catalog(p), T0, StockTimeout);
+        return Order.Place(Customer, [(p.ProductId, 2)], Catalog(p), T0, StockTimeout);
     }
 
     private static Order AwaitingPayment()
@@ -29,12 +30,34 @@ public class OrderTests
     }
 
     [Fact]
+    public void Place_records_the_customer()
+    {
+        var p = Product();
+        var order = Order.Place(new OrderCustomer(Customer.Id, "  alice@example.com "), [(p.ProductId, 1)], Catalog(p), T0, StockTimeout);
+
+        Assert.Equal(Customer.Id, order.CustomerId);
+        Assert.Equal("alice@example.com", order.CustomerEmail);
+    }
+
+    [Theory]
+    [InlineData(false, "alice@example.com")]
+    [InlineData(true, "")]
+    [InlineData(true, "   ")]
+    public void Place_needs_a_customer_id_and_email(bool hasId, string email)
+    {
+        var p = Product();
+        var customer = new OrderCustomer(hasId ? Guid.NewGuid() : Guid.Empty, email);
+
+        Assert.Throws<DomainException>(() => Order.Place(customer, [(p.ProductId, 1)], Catalog(p), T0, StockTimeout));
+    }
+
+    [Fact]
     public void Place_copies_prices_merges_lines_and_computes_total()
     {
         var keyboard = Product(89.90m);
         var mouse = Product(15.25m);
 
-        var order = Order.Place([(keyboard.ProductId, 1), (mouse.ProductId, 2), (keyboard.ProductId, 1)],
+        var order = Order.Place(Customer, [(keyboard.ProductId, 1), (mouse.ProductId, 2), (keyboard.ProductId, 1)],
             Catalog(keyboard, mouse), T0, StockTimeout);
 
         Assert.Equal(OrderStatus.AwaitingStock, order.Status);
@@ -48,13 +71,13 @@ public class OrderTests
 
     [Fact]
     public void Place_rejects_unknown_product() =>
-        Assert.Throws<DomainException>(() => Order.Place([(Guid.NewGuid(), 1)], Catalog(), T0, StockTimeout));
+        Assert.Throws<DomainException>(() => Order.Place(Customer, [(Guid.NewGuid(), 1)], Catalog(), T0, StockTimeout));
 
     [Fact]
     public void Place_rejects_inactive_product()
     {
         var p = Product(active: false);
-        Assert.Throws<DomainException>(() => Order.Place([(p.ProductId, 1)], Catalog(p), T0, StockTimeout));
+        Assert.Throws<DomainException>(() => Order.Place(Customer, [(p.ProductId, 1)], Catalog(p), T0, StockTimeout));
     }
 
     [Fact]
@@ -62,7 +85,7 @@ public class OrderTests
     {
         var (usd, eur) = (Product(currency: "USD"), Product(currency: "EUR"));
         var ex = Assert.Throws<DomainException>(() =>
-            Order.Place([(usd.ProductId, 1), (eur.ProductId, 1)], Catalog(usd, eur), T0, StockTimeout));
+            Order.Place(Customer, [(usd.ProductId, 1), (eur.ProductId, 1)], Catalog(usd, eur), T0, StockTimeout));
         Assert.Contains("same currency", ex.Message);
     }
 
@@ -73,12 +96,12 @@ public class OrderTests
     public void Place_rejects_invalid_quantity(int quantity)
     {
         var p = Product();
-        Assert.Throws<DomainException>(() => Order.Place([(p.ProductId, quantity)], Catalog(p), T0, StockTimeout));
+        Assert.Throws<DomainException>(() => Order.Place(Customer, [(p.ProductId, quantity)], Catalog(p), T0, StockTimeout));
     }
 
     [Fact]
     public void Place_rejects_empty_order() =>
-        Assert.Throws<DomainException>(() => Order.Place([], Catalog(), T0, StockTimeout));
+        Assert.Throws<DomainException>(() => Order.Place(Customer, [], Catalog(), T0, StockTimeout));
 
     [Fact]
     public void Happy_path_reaches_confirmed()

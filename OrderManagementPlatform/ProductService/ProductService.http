@@ -1,7 +1,18 @@
 @ProductService_HostAddress = http://localhost:5281
 
+### Log in as the development admin first (IdentityService must be running)
+# @name admin
+POST http://localhost:5101/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@otshop.local",
+  "password": "Admin123!"
+}
+
 ### Create a product
 POST {{ProductService_HostAddress}}/api/products
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -14,6 +25,7 @@ Content-Type: application/json
 
 ### Create the same SKU again (expect 409)
 POST {{ProductService_HostAddress}}/api/products
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -24,6 +36,7 @@ Content-Type: application/json
 
 ### Invalid request (expect 400)
 POST {{ProductService_HostAddress}}/api/products
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -47,6 +60,7 @@ Accept: application/json
 
 ### Update name and description
 PUT {{ProductService_HostAddress}}/api/products/{{productId}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -56,6 +70,7 @@ Content-Type: application/json
 
 ### Change price
 PUT {{ProductService_HostAddress}}/api/products/{{productId}}/price
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -65,9 +80,11 @@ Content-Type: application/json
 
 ### Deactivate (hidden from the default list)
 POST {{ProductService_HostAddress}}/api/products/{{productId}}/deactivate
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Activate again
 POST {{ProductService_HostAddress}}/api/products/{{productId}}/activate
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Health
 GET {{ProductService_HostAddress}}/health

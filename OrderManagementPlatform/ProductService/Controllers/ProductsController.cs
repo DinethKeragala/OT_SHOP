@@ -1,3 +1,5 @@
+using Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProductService.Application;
 
@@ -5,6 +7,8 @@ namespace ProductService.Controllers;
 
 [ApiController]
 [Route("api/products")]
+/// <summary>Anyone can read the catalogue; only admins change it (ADR-0013).</summary>
+[Authorize(Roles = Roles.Admin)]
 [Produces("application/json")]
 public sealed class ProductsController(ProductCatalogService catalog) : ControllerBase
 {
@@ -18,18 +22,21 @@ public sealed class ProductsController(ProductCatalogService catalog) : Controll
         return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
     }
 
+    [AllowAnonymous]
     [HttpGet("{id:guid}")]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct) =>
         OkOrNotFound(await catalog.GetByIdAsync(id, ct));
 
+    [AllowAnonymous]
     [HttpGet("by-sku/{sku}")]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBySku(string sku, CancellationToken ct) =>
         OkOrNotFound(await catalog.GetBySkuAsync(sku, ct));
 
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<PagedResponse<ProductResponse>>(StatusCodes.Status200OK)]
     public async Task<PagedResponse<ProductResponse>> List([FromQuery] ProductQuery query, CancellationToken ct) =>

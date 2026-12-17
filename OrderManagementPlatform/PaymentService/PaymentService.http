@@ -4,8 +4,19 @@
 # Payments are made only by the order saga (payment.process over RabbitMQ). Place an order in OrderService:
 # totals up to 1000 are approved by the mock, larger totals are declined (MockPaymentGateway:DeclineAmountsAbove).
 
+### Log in as the development admin first (IdentityService must be running)
+# @name admin
+POST http://localhost:5101/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@otshop.local",
+  "password": "Admin123!"
+}
+
 ### What the mock decided for an order
 GET {{PaymentService_HostAddress}}/api/payments/by-order/{{orderId}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Health (database and RabbitMQ)
 GET {{PaymentService_HostAddress}}/health

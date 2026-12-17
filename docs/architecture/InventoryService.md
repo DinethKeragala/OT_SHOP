@@ -48,6 +48,8 @@ Design and concurrency: [[ADR-0005 Stock reservation model]]. Expiry: [[ADR-0010
 ## API
 Base route `/api/inventory`. Details and error codes: [[API Index]].
 
+**Access:** every endpoint except `/health` needs the `Admin` role. The saga does not use this API; it sends RabbitMQ commands. Access tokens: [[ADR-0013 Authentication with IdentityService and JWT]]. `401` = no valid token, `403` = token without the needed role.
+
 | Method | Route | Result |
 |---|---|---|
 | POST | `/api/inventory/items` | 201 + `Location` / 409 exists |

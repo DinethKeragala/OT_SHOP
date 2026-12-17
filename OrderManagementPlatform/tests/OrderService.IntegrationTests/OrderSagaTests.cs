@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using OrderService.Application;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using TestSupport;
 
 namespace OrderService.IntegrationTests;
 
@@ -23,7 +24,7 @@ public sealed class OrderSagaTests(OrderApiFactory factory) : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Customer());
     private IChannel _channel = null!;
 
     // Everything OrderService sends, kept per order so each test reads only its own messages.
@@ -188,7 +189,11 @@ public sealed class OrderSagaTests(OrderApiFactory factory) : IAsyncLifetime
         await ReplyAsync(new PaymentCompleted(order.Id, paymentId));
 
         await SentAsync<CommitInventory>(order.Id);
-        await SentAsync<OrderConfirmed>(order.Id);
+        var confirmedEvent = await SentAsync<OrderConfirmed>(order.Id);
+        Assert.Equal(order.CustomerId, confirmedEvent.CustomerId); // for NotificationService
+        Assert.Equal(order.CustomerEmail, confirmedEvent.CustomerEmail);
+        Assert.Equal(40m, confirmedEvent.Total);
+        Assert.Equal("USD", confirmedEvent.Currency);
         var confirmed = await WaitForStatusAsync(order.Id, "Confirmed");
         Assert.Equal(paymentId, confirmed.PaymentId);
         Assert.Equal(0, CountSent(order.Id, ReleaseInventory.Name));
@@ -207,6 +212,9 @@ public sealed class OrderSagaTests(OrderApiFactory factory) : IAsyncLifetime
         Assert.Contains("Card declined", release.Reason);
         var cancelled = await SentAsync<OrderCancelled>(order.Id);
         Assert.Contains("Card declined", cancelled.Reason);
+        Assert.Equal(order.CustomerId, cancelled.CustomerId);
+        Assert.Equal(order.CustomerEmail, cancelled.CustomerEmail);
+        Assert.Equal(order.Total, cancelled.Total);
         Assert.Equal("Payment failed: Card declined", (await WaitForStatusAsync(order.Id, "Cancelled")).CancellationReason);
         Assert.Equal(0, CountSent(order.Id, CommitInventory.Name));
     }

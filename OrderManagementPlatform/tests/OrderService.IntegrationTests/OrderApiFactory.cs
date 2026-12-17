@@ -8,6 +8,7 @@ using OrderService.Application;
 using OrderService.Domain;
 using OrderService.Infrastructure;
 using RabbitMQ.Client;
+using TestSupport;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 
@@ -39,6 +40,9 @@ public sealed class FakeProductCatalog : IProductCatalog
 /// <summary>Runs OrderService in memory against throwaway PostgreSQL and RabbitMQ containers (ADR-0003, ADR-0006).</summary>
 public sealed class OrderApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>Plays IdentityService: signs access tokens the service under test accepts.</summary>
+    public TestTokens Tokens { get; } = new();
+
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17").Build();
     private readonly RabbitMqContainer _broker = new RabbitMqBuilder("rabbitmq:4-management").Build();
 
@@ -50,6 +54,7 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>, IAsyncLife
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        Tokens.Configure(builder);
         builder.UseSetting("ConnectionStrings:OrderDb", _db.GetConnectionString());
         builder.UseSetting("ConnectionStrings:RabbitMq", _broker.GetConnectionString());
         builder.UseSetting("Services:ProductService", "http://product-service.invalid");
@@ -74,6 +79,7 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         await Broker.DisposeAsync();
         await base.DisposeAsync();
+        Tokens.Dispose();
         await Task.WhenAll(_db.DisposeAsync().AsTask(), _broker.DisposeAsync().AsTask());
     }
 }

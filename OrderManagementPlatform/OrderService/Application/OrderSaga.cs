@@ -54,7 +54,7 @@ public sealed class OrderSaga(OrderDbContext db, TimeProvider clock, IOptions<Sa
                 return false;
             }
             db.AddToOutbox(new CommitInventory(order.Id), now);
-            db.AddToOutbox(new OrderConfirmed(order.Id), now);
+            db.AddToOutbox(new OrderConfirmed(order.Id, order.CustomerId, order.CustomerEmail, order.Total, order.Currency), now);
             return true;
         }, ct);
 
@@ -104,7 +104,8 @@ public sealed class OrderSaga(OrderDbContext db, TimeProvider clock, IOptions<Sa
     }
 
     private void PublishCancelled(Order order, DateTime now) =>
-        db.AddToOutbox(new OrderCancelled(order.Id, order.CancellationReason!), now);
+        db.AddToOutbox(new OrderCancelled(order.Id, order.CancellationReason!,
+            order.CustomerId, order.CustomerEmail, order.Total, order.Currency), now);
 
     /// <param name="react">Changes the order and adds outgoing messages; returns false if there was nothing to do.</param>
     /// <returns>True if the order changed and was saved.</returns>

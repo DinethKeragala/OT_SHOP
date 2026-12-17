@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using InventoryService.Application;
 using Microsoft.AspNetCore.Mvc;
+using TestSupport;
 
 namespace InventoryService.IntegrationTests;
 
@@ -9,7 +10,7 @@ namespace InventoryService.IntegrationTests;
 public sealed class StockItemsApiTests(InventoryApiFactory factory)
 {
     // Tests share one database; each uses new product ids.
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Admin());
 
     private async Task<StockItemResponse> CreateAsync(int quantity = 10)
     {
@@ -128,7 +129,7 @@ public sealed class StockItemsApiTests(InventoryApiFactory factory)
 
         // Every request races on the same row; lost races are retried, so no increment is lost.
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            factory.CreateClient().PostAsJsonAsync($"/api/inventory/items/{item.ProductId}/adjustments", new AdjustStockRequest(2))));
+            factory.CreateClient().WithToken(factory.Tokens.Admin()).PostAsJsonAsync($"/api/inventory/items/{item.ProductId}/adjustments", new AdjustStockRequest(2))));
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         var current = await _client.GetFromJsonAsync<StockItemResponse>($"/api/inventory/items/{item.ProductId}");

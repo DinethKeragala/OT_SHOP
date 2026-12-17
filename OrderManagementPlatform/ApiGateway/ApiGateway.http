@@ -1,6 +1,21 @@
-@ApiGateway_HostAddress = http://localhost:5152
+@Gateway = http://localhost:5152
 
-GET {{ApiGateway_HostAddress}}/weatherforecast/
-Accept: application/json
+### Gateway health
+GET {{Gateway}}/health
 
-###
+### Catalogue through the gateway (no token needed)
+GET {{Gateway}}/api/products
+
+### Log in through the gateway (IdentityService)
+# @name login
+POST {{Gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@otshop.local",
+  "password": "Admin123!"
+}
+
+### My orders (OrderService), with the token from the login
+GET {{Gateway}}/api/orders
+Authorization: Bearer {{login.response.body.$.accessToken}}

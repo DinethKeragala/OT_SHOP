@@ -104,6 +104,16 @@ namespace OrderService.Infrastructure.Migrations
                         .HasColumnName("currency")
                         .IsFixedLength();
 
+                    b.Property<string>("CustomerEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("customer_email");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
                     b.Property<DateTime?>("Deadline")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deadline");
@@ -139,6 +149,8 @@ namespace OrderService.Infrastructure.Migrations
 
                     b.HasIndex("Deadline")
                         .HasFilter("status IN ('AwaitingStock', 'AwaitingPayment')");
+
+                    b.HasIndex("CustomerId", "CreatedAt");
 
                     b.ToTable("orders", null, t =>
                         {

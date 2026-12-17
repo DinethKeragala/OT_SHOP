@@ -1,3 +1,4 @@
+using Authentication;
 using Contracts.Inventory;
 using InventoryService.Application;
 using InventoryService.Consumers;
@@ -23,6 +24,9 @@ builder.Services.AddRabbitMqMessaging<InventoryDbContext>(builder.Configuration,
     .AddHandler<CommitInventory, CommitInventoryHandler>()
     .AddHandler<ReleaseInventory, ReleaseInventoryHandler>();
 
+// Access tokens from IdentityService (ADR-0013). Every endpoint needs a signed-in caller unless marked anonymous.
+builder.Services.AddJwtAuthentication(builder.Configuration);
+
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
@@ -36,7 +40,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
     {
         // Reads the document produced by Microsoft.AspNetCore.OpenApi; no Swashbuckle generator involved.
@@ -50,10 +54,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
 

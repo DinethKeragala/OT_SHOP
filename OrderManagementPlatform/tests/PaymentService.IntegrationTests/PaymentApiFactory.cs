@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PaymentService.Infrastructure;
 using RabbitMQ.Client;
+using TestSupport;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 
@@ -12,6 +13,9 @@ namespace PaymentService.IntegrationTests;
 /// <summary>Runs PaymentService in memory against throwaway PostgreSQL and RabbitMQ containers (ADR-0003, ADR-0006).</summary>
 public sealed class PaymentApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>Plays IdentityService: signs access tokens the service under test accepts.</summary>
+    public TestTokens Tokens { get; } = new();
+
     public const decimal DeclineAbove = 1000m;
 
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17").Build();
@@ -23,6 +27,7 @@ public sealed class PaymentApiFactory : WebApplicationFactory<Program>, IAsyncLi
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        Tokens.Configure(builder);
         builder.UseSetting("ConnectionStrings:PaymentDb", _db.GetConnectionString());
         builder.UseSetting("ConnectionStrings:RabbitMq", _broker.GetConnectionString());
         builder.UseSetting("RabbitMq:RetryDelay", "00:00:00.200");
@@ -46,6 +51,7 @@ public sealed class PaymentApiFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         await Broker.DisposeAsync();
         await base.DisposeAsync();
+        Tokens.Dispose();
         await Task.WhenAll(_db.DisposeAsync().AsTask(), _broker.DisposeAsync().AsTask());
     }
 }

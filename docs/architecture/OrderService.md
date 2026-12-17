@@ -15,6 +15,7 @@ Database `order_db` (PostgreSQL, own container; see [[ADR-0001 Database per serv
 | Field | Notes |
 |---|---|
 | `id` | Guid (version 7, time-ordered) |
+| `customer_id`, `customer_email` | Who placed the order: `sub` and `email` from their access token, copied at placement. Orders from before this column have an empty id and email: only admins see them |
 | `status` | `AwaitingStock`, `AwaitingPayment`, `Confirmed`, `Cancelled` |
 | `total`, `currency` | Sum of the lines; one currency per order |
 | `deadline` | When the current waiting step times out; null once final ([[ADR-0010 Saga timeouts and reservation expiry]]) |
@@ -39,6 +40,8 @@ stateDiagram-v2
 ## API
 Base route `/api/orders`. Details: [[API Index]].
 
+**Access:** every endpoint needs a signed-in user. Customers place orders for themselves and see only their own (someone else's order is a 404); `Admin` sees all orders. Access tokens: [[ADR-0013 Authentication with IdentityService and JWT]]. `401` = no valid token, `403` = token without the needed role.
+
 | Method | Route | Result |
 |---|---|---|
 | POST | `/api/orders` | 202 + `Location`, status `AwaitingStock` / 400 / 503 ProductService down |
@@ -50,7 +53,7 @@ Base route `/api/orders`. Details: [[API Index]].
 `inventory.reserve`, `payment.process`, `inventory.commit`, `inventory.release` (see [[Messaging]]).
 
 ## Publishes events
-`order.confirmed`, `order.cancelled`.
+`order.confirmed`, `order.cancelled`, with the customer (`customerId`, `customerEmail`) and the amount (`total`, `currency`) so subscribers such as NotificationService need not call back.
 
 ## Consumes events
 `inventory.reserved`, `inventory.reservation-failed`, `inventory.reservation-expired`, `payment.completed`, `payment.failed`. Duplicates and late replies are ignored (the order's state decides); replies for unknown orders are ignored.

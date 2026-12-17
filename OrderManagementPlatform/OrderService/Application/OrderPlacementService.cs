@@ -15,13 +15,13 @@ public sealed class OrderPlacementService(
     /// Prices the order from ProductService, stores it as AwaitingStock and starts the saga by sending
     /// inventory.reserve through the outbox, in the same transaction.
     /// </summary>
-    public async Task<OrderResponse> PlaceAsync(PlaceOrderRequest request, CancellationToken ct)
+    public async Task<OrderResponse> PlaceAsync(PlaceOrderRequest request, OrderCustomer customer, CancellationToken ct)
     {
         var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
         var products = await catalog.GetProductsAsync(productIds, ct);
 
         var now = clock.UtcNowForDb();
-        var order = Order.Place(request.Lines.Select(l => (l.ProductId, l.Quantity)), products, now, saga.Value.StockTimeout);
+        var order = Order.Place(customer, request.Lines.Select(l => (l.ProductId, l.Quantity)), products, now, saga.Value.StockTimeout);
 
         db.Orders.Add(order);
         db.AddToOutbox(new ReserveInventory(order.Id,
@@ -31,19 +31,22 @@ public sealed class OrderPlacementService(
         return OrderResponse.From(order);
     }
 
-    public async Task<OrderResponse?> GetAsync(Guid id, CancellationToken ct)
+    /// <summary>Null if the order does not exist or belongs to someone else: a customer cannot tell the two apart.</summary>
+    public async Task<OrderResponse?> GetAsync(Guid id, OrderReader reader, CancellationToken ct)
     {
         var order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, ct);
-        return order is null ? null : OrderResponse.From(order);
+        return order is not null && reader.CanRead(order) ? OrderResponse.From(order) : null;
     }
 
-    /// <summary>Newest first.</summary>
-    public async Task<PagedResponse<OrderResponse>> ListAsync(OrderQuery query, CancellationToken ct)
+    /// <summary>Newest first. Customers get their own orders; admins get everyone's.</summary>
+    public async Task<PagedResponse<OrderResponse>> ListAsync(OrderQuery query, OrderReader reader, CancellationToken ct)
     {
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, OrderQuery.MaxPageSize);
 
         var orders = db.Orders.AsNoTracking();
+        if (!reader.IsAdmin)
+            orders = orders.Where(o => o.CustomerId == reader.UserId);
         if (query.Status is { } status)
             orders = orders.Where(o => o.Status == status);
 

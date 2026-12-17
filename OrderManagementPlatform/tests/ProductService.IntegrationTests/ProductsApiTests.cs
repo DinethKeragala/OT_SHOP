@@ -3,13 +3,14 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProductService.Application;
+using TestSupport;
 
 namespace ProductService.IntegrationTests;
 
 [Collection(ProductApiCollection.Name)]
 public sealed class ProductsApiTests(ProductApiFactory factory)
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Admin());
 
     // Tests share one database, so each uses its own SKUs.
     private static string UniqueSku(string prefix = "T") => $"{prefix}-{Guid.NewGuid():N}"[..20].ToUpperInvariant();

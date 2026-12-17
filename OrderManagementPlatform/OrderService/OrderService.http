@@ -4,8 +4,28 @@
 @productId = 3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a
 @orderId = paste-an-order-id-here
 
+### Register a customer (once; 409 afterwards is fine)
+POST http://localhost:5101/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "shopper@example.com",
+  "password": "Passw0rd!"
+}
+
+### Log in as that customer (IdentityService must be running)
+# @name customer
+POST http://localhost:5101/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "shopper@example.com",
+  "password": "Passw0rd!"
+}
+
 ### Place an order (202 Accepted, status AwaitingStock; the saga continues in the background)
 POST {{OrderService_HostAddress}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -16,6 +36,7 @@ Content-Type: application/json
 
 ### Unknown product (expect 400)
 POST {{OrderService_HostAddress}}/api/orders
+Authorization: Bearer {{customer.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -26,9 +47,11 @@ Content-Type: application/json
 
 ### Get an order: AwaitingStock -> AwaitingPayment -> Confirmed / Cancelled
 GET {{OrderService_HostAddress}}/api/orders/{{orderId}}
+Authorization: Bearer {{customer.response.body.$.accessToken}}
 
 ### List orders, newest first (optional status filter)
 GET {{OrderService_HostAddress}}/api/orders?status=AwaitingPayment&page=1&pageSize=20
+Authorization: Bearer {{customer.response.body.$.accessToken}}
 
 ### Health (database and RabbitMQ)
 GET {{OrderService_HostAddress}}/health

@@ -11,6 +11,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.ToTable("orders", t => t.HasCheckConstraint("ck_orders_total_non_negative", "total >= 0"));
         builder.HasKey(o => o.Id);
         builder.Property(o => o.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(o => o.CustomerId).HasColumnName("customer_id");
+        builder.Property(o => o.CustomerEmail).HasColumnName("customer_email").HasMaxLength(Order.EmailMaxLength).IsRequired();
         builder.Property(o => o.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.Currency).HasColumnName("currency").HasMaxLength(3).IsFixedLength().IsRequired();
         builder.Property(o => o.Total).HasColumnName("total").HasPrecision(18, 2);
@@ -23,6 +25,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(o => o.IsFinal);
 
         builder.HasIndex(o => o.CreatedAt);
+        builder.HasIndex(o => new { o.CustomerId, o.CreatedAt }); // "my orders", newest first
         // The timeout job only looks at orders still waiting; keep that index small.
         builder.HasIndex(o => o.Deadline).HasFilter("status IN ('AwaitingStock', 'AwaitingPayment')");
 

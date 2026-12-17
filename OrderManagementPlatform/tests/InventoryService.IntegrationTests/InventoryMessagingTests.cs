@@ -7,6 +7,7 @@ using Messaging;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using TestSupport;
 
 namespace InventoryService.IntegrationTests;
 
@@ -19,7 +20,7 @@ public sealed class InventoryMessagingTests(InventoryApiFactory factory) : IAsyn
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Admin());
     private IChannel _channel = null!;
     private readonly Channel<BasicDeliverEventArgs> _events = Channel.CreateUnbounded<BasicDeliverEventArgs>();
 

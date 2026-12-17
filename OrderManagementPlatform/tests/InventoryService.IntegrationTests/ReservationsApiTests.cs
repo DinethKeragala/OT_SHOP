@@ -5,13 +5,14 @@ using InventoryService.Application;
 using InventoryService.Domain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TestSupport;
 
 namespace InventoryService.IntegrationTests;
 
 [Collection(InventoryApiCollection.Name)]
 public sealed class ReservationsApiTests(InventoryApiFactory factory)
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateClient().WithToken(factory.Tokens.Admin());
 
     private async Task<Guid> StockAsync(int quantity)
     {
@@ -197,7 +198,7 @@ public sealed class ReservationsApiTests(InventoryApiFactory factory)
 
         // 10 orders of 1 unit race for 3 units. Each request uses its own client and DbContext.
         var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ =>
-            factory.CreateClient().PostAsJsonAsync("/api/inventory/reservations", Order(Guid.NewGuid(), (a, 1)))));
+            factory.CreateClient().WithToken(factory.Tokens.Admin()).PostAsJsonAsync("/api/inventory/reservations", Order(Guid.NewGuid(), (a, 1)))));
 
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(7, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
@@ -215,7 +216,7 @@ public sealed class ReservationsApiTests(InventoryApiFactory factory)
         var request = Order(Guid.NewGuid(), (a, 2));
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            factory.CreateClient().PostAsJsonAsync("/api/inventory/reservations", request)));
+            factory.CreateClient().WithToken(factory.Tokens.Admin()).PostAsJsonAsync("/api/inventory/reservations", request)));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(4, responses.Count(r => r.StatusCode == HttpStatusCode.OK));

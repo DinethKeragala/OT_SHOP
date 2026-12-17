@@ -1,4 +1,4 @@
-﻿---
+---
 tags: [api]
 ---
 # API index
@@ -6,6 +6,15 @@ tags: [api]
 One section per service as endpoints are built. Each service also has a `.http` file next to its code for trying requests.
 
 Errors use RFC 7807 problem details (`application/problem+json`): `400` for validation or business rule failures, `404` for unknown ids, `409` for conflicts.
+
+**Access:** send `Authorization: Bearer <accessToken>` from [[IdentityService]] login. Without a valid token: `401`; with a token that lacks the role: `403`. `/health` never needs a token. Clients normally call the [[ApiGateway]] (`http://localhost:5152`), which forwards by path to the base URLs below.
+
+| Service | Who can call |
+|---|---|
+| [[ProductService]] | Reads: anyone. Changes: `Admin` |
+| [[InventoryService]] | `Admin` |
+| [[OrderService]] | Any signed-in user, for their own orders; `Admin` for all orders |
+| [[PaymentService]] | `Admin` |
 
 ## [[IdentityService]]
 Base URL (local): `http://localhost:5101`. OpenAPI: `/openapi/v1.json`. Swagger UI (Development only): `/swagger`. Design: [[ADR-0013 Authentication with IdentityService and JWT]].
@@ -145,6 +154,8 @@ Base URL (local): `http://localhost:5074`. OpenAPI: `/openapi/v1.json`. Swagger 
 ```json
 {
   "id": "019b28f0-8c2e-7a31-9f0e-3b1c2d4e5f60",
+  "customerId": "01a28373-a2bd-7cbb-953f-d4a50c22b4a5",
+  "customerEmail": "alice@example.com",
   "status": "AwaitingPayment",
   "lines": [
     { "productId": "3f0c2a6e-6c1a-4d5e-9a5b-1f2e3d4c5b6a", "sku": "KB-001", "productName": "Mechanical keyboard",
@@ -163,9 +174,9 @@ Base URL (local): `http://localhost:5074`. OpenAPI: `/openapi/v1.json`. Swagger 
 ### Endpoints
 | Method | Route | Body | Success | Errors |
 |---|---|---|---|---|
-| POST | `/api/orders` | `{ lines: [{ productId, quantity }] }` (1–50 products, quantity 1–1000; same product lines are merged) | 202 + order (`AwaitingStock`), `Location` header | 400 unknown/inactive product, mixed currencies, invalid lines; 503 ProductService unavailable |
-| GET | `/api/orders/{id}` | | 200 order | 404 |
-| GET | `/api/orders` | query: `page` (1), `pageSize` (20, max 100), `status` | 200 `{ items, page, pageSize, totalCount }`, newest first | |
+| POST | `/api/orders` | `{ lines: [{ productId, quantity }] }` (1–50 products, quantity 1–1000; same product lines are merged). The customer is the caller. | 202 + order (`AwaitingStock`), `Location` header | 400 unknown/inactive product, mixed currencies, invalid lines; 401; 503 ProductService unavailable |
+| GET | `/api/orders/{id}` | | 200 order | 401; 404 unknown or another customer's order |
+| GET | `/api/orders` | query: `page` (1), `pageSize` (20, max 100), `status` | 200 `{ items, page, pageSize, totalCount }`, newest first: the caller's orders (`Admin`: all) | 401 |
 | GET | `/health` | | 200 `Healthy` (or `Degraded` without RabbitMQ) | 503 `Unhealthy` |
 
 Prices, SKUs and names are read from ProductService when the order is placed and copied onto the lines ([[ADR-0009 Order prices from ProductService]]).

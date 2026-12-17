@@ -11,15 +11,19 @@
     <Project Path="ProductService/ProductService.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
+    <Project Path="Authentication/Authentication.csproj" />
     <Project Path="Contracts/Contracts.csproj" />
     <Project Path="Messaging/Messaging.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/TestSupport/TestSupport.csproj" />
+  </Folder>
   <Folder Name="/tests/EndToEndTests/" />
   <Folder Name="/tests/ContractTests/">
     <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/IntegrationTests/">
+    <Project Path="tests/ApiGateway.IntegrationTests/ApiGateway.IntegrationTests.csproj" />
     <Project Path="tests/IdentityService.IntegrationTests/IdentityService.IntegrationTests.csproj" />
     <Project Path="tests/InventoryService.IntegrationTests/InventoryService.IntegrationTests.csproj" />
     <Project Path="tests/OrderService.IntegrationTests/OrderService.IntegrationTests.csproj" />

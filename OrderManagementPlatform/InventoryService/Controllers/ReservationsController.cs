@@ -1,10 +1,13 @@
 using InventoryService.Application;
+using Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryService.Controllers;
 
 [ApiController]
 [Route("api/inventory/reservations")]
+[Authorize(Roles = Roles.Admin)] // staff only; the saga uses RabbitMQ, not this API (ADR-0013)
 [Produces("application/json")]
 public sealed class ReservationsController(ReservationService reservations) : ControllerBase
 {

@@ -1,4 +1,4 @@
-﻿---
+---
 tags: [service]
 status: in-progress
 code: OrderManagementPlatform/ProductService
@@ -24,6 +24,8 @@ Database `product_db` (PostgreSQL, own container; see [[ADR-0001 Database per se
 
 ## API
 Base route `/api/products`. Details and error codes: [[API Index]].
+
+**Access:** reads (GET) are anonymous; every change needs the `Admin` role. Access tokens: [[ADR-0013 Authentication with IdentityService and JWT]]. `401` = no valid token, `403` = token without the needed role.
 
 | Method | Route | Result |
 |---|---|---|

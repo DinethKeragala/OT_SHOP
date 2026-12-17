@@ -30,14 +30,14 @@ Content-Type: application/json
 
 ### Who am I
 GET {{IdentityService_HostAddress}}/api/users/me
-Authorization: Bearer {{login.response.body.accessToken}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### Refresh (each refresh token works once)
 POST {{IdentityService_HostAddress}}/api/auth/refresh
 Content-Type: application/json
 
 {
-  "refreshToken": "{{login.response.body.refreshToken}}"
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
 }
 
 ### Log out
@@ -45,7 +45,7 @@ POST {{IdentityService_HostAddress}}/api/auth/logout
 Content-Type: application/json
 
 {
-  "refreshToken": "{{login.response.body.refreshToken}}"
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
 }
 
 ### Log in as the development admin (SeedAdmin in appsettings.Development.json)
@@ -60,7 +60,7 @@ Content-Type: application/json
 
 ### List users (Admin)
 GET {{IdentityService_HostAddress}}/api/users?search=example
-Authorization: Bearer {{admin.response.body.accessToken}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### Public signing keys, for other services
 GET {{IdentityService_HostAddress}}/.well-known/jwks.json

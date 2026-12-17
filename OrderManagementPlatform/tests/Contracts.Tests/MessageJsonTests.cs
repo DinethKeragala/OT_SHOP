@@ -60,6 +60,23 @@ public class MessageJsonTests
         AssertRoundTrip(new PaymentFailed(OrderId, "Card declined"));
         AssertRoundTrip(new OrderConfirmed(OrderId));
         AssertRoundTrip(new OrderCancelled(OrderId, "Insufficient stock"));
+        AssertRoundTrip(new OrderConfirmed(OrderId, Guid.NewGuid(), "alice@example.com", 179.80m, "USD"));
+        AssertRoundTrip(new OrderCancelled(OrderId, "Payment failed", Guid.NewGuid(), "alice@example.com", 1200m, "USD"));
+    }
+
+    [Fact]
+    public void Order_events_published_before_the_customer_fields_still_read()
+    {
+        // Contract rule: evolve by adding optional fields only. An old body must still deserialize.
+        var confirmed = MessageJson.Deserialize<OrderConfirmed>(Encoding.UTF8.GetBytes($$"""{"orderId":"{{OrderId}}"}"""));
+        var cancelled = MessageJson.Deserialize<OrderCancelled>(Encoding.UTF8.GetBytes($$"""{"orderId":"{{OrderId}}","reason":"No stock"}"""));
+
+        Assert.Equal(OrderId, confirmed.OrderId);
+        Assert.Null(confirmed.CustomerId);
+        Assert.Null(confirmed.CustomerEmail);
+        Assert.Null(confirmed.Total);
+        Assert.Equal("No stock", cancelled.Reason);
+        Assert.Null(cancelled.CustomerEmail);
     }
 
     // Records holding lists compare lists by reference, so compare the serialized form instead.

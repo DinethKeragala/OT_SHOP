@@ -16,6 +16,9 @@ public enum OrderStatus
     Cancelled,
 }
 
+/// <summary>Who placed the order, as their access token said (ADR-0013). Copied onto the order, like product prices.</summary>
+public sealed record OrderCustomer(Guid Id, string Email);
+
 /// <summary>Product details as ProductService gave them when the order was placed.</summary>
 public sealed record ProductSnapshot(Guid ProductId, string Sku, string Name, decimal Price, string Currency, bool IsActive);
 
@@ -50,10 +53,18 @@ public sealed class Order
     public const int MaxLines = 50;
     public const int MaxQuantityPerLine = 1000;
     public const int ReasonMaxLength = 500;
+    public const int EmailMaxLength = 256;
 
     private readonly List<OrderLine> _lines = [];
 
     public Guid Id { get; private set; }
+
+    /// <summary>The user who placed the order (IdentityService user id). Only they and admins can see it.</summary>
+    public Guid CustomerId { get; private set; }
+
+    /// <summary>The customer's email when the order was placed; sent with order events for notifications.</summary>
+    public string CustomerEmail { get; private set; } = null!;
+
     public OrderStatus Status { get; private set; }
     public IReadOnlyList<OrderLine> Lines => _lines;
     public string Currency { get; private set; } = null!;
@@ -79,11 +90,18 @@ public sealed class Order
     /// Every product must exist, be active and use the same currency.
     /// </summary>
     public static Order Place(
+        OrderCustomer customer,
         IEnumerable<(Guid ProductId, int Quantity)> requestedLines,
         IReadOnlyDictionary<Guid, ProductSnapshot> products,
         DateTime utcNow,
         TimeSpan stockTimeout)
     {
+        if (customer.Id == Guid.Empty)
+            throw new DomainException("An order needs a customer.");
+        var email = customer.Email?.Trim() ?? "";
+        if (email.Length == 0 || email.Length > EmailMaxLength)
+            throw new DomainException("The customer's email is missing or too long.");
+
         var requested = requestedLines?.ToList() ?? [];
         if (requested.Count == 0)
             throw new DomainException("An order needs at least one line.");
@@ -116,6 +134,8 @@ public sealed class Order
         var order = new Order
         {
             Id = Guid.CreateVersion7(utcNow),
+            CustomerId = customer.Id,
+            CustomerEmail = email,
             Status = OrderStatus.AwaitingStock,
             Currency = currencies[0],
             Total = lines.Sum(l => l.LineTotal),

@@ -27,7 +27,9 @@ Where tokens are checked:
 - **Refresh token:** 256 random bits, returned once and stored only as a SHA-256 hash. Lifetime **14 days**. Each use **rotates** it. Presenting a token that was already rotated (a replay), or two requests using the same token at once, **revokes its whole family** (every token descended from the same login). Logout revokes the family as well.
 - **Roles:** `Customer` (everyone, given at registration) and `Admin` (catalogue, stock, users; sees all orders). They are seeded by the migration. A development admin is created from `SeedAdmin` in `appsettings.Development.json`.
 - **Lockout:** 5 wrong passwords lock the account for 15 minutes. Login answers with the same 401 for a wrong password, an unknown email and a locked account.
-- **Every service checks tokens itself.** The gateway only routes and passes the `Authorization` header on.
+- **Every service checks tokens itself.** The gateway only routes and passes the `Authorization` header on. The shared `Authentication` library gives each service the same setup (`AddJwtAuthentication`): RS256 only, issuer, audience, lifetime (30 s clock skew), keys from IdentityService (`Jwt:Authority`) or a configured public key (`Jwt:PublicKeyPem`, used by tests).
+- **Secure by default:** every endpoint needs a signed-in user unless it is marked anonymous (catalogue reads, `/health`, OpenAPI). Roles are checked per controller or action.
+- **Orders belong to a customer:** OrderService copies `sub` and `email` from the token onto the order. Customers see only their own orders (another customer's order is a 404, not a 403, so ids cannot be probed); admins see all. `order.confirmed` and `order.cancelled` carry the customer and amount, so NotificationService needs no call to IdentityService or OrderService.
 - **Signing key:** from `Jwt:PrivateKeyPem` or the file in `Jwt:PrivateKeyPath`. In Development the file (`IdentityService/keys/dev-signing-key.pem`, git-ignored) is created on first start. Elsewhere a missing key stops the service.
 
 ## Consequences

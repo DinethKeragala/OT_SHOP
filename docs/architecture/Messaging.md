@@ -69,8 +69,8 @@ Contracts live in `OrderManagementPlatform/Contracts/`, one folder per owning se
 | `payment.process` | command | Order → Payment | `orderId`, `amount`, `currency` |
 | `payment.completed` | event | Payment → Order | `orderId`, `paymentId` |
 | `payment.failed` | event | Payment → Order | `orderId`, `reason` |
-| `order.confirmed` | event | Order → any (Notification) | `orderId` |
-| `order.cancelled` | event | Order → any (Notification) | `orderId`, `reason` |
+| `order.confirmed` | event | Order → any (Notification) | `orderId`, `customerId`, `customerEmail`, `total`, `currency` (the last four were added later and are null in older messages) |
+| `order.cancelled` | event | Order → any (Notification) | `orderId`, `reason`, `customerId`, `customerEmail`, `total`, `currency` (same) |
 
 ## How a service uses it
 Shared library `OrderManagementPlatform/Messaging/` ([[ADR-0008 Messaging library]]):

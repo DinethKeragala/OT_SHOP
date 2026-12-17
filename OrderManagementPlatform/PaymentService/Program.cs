@@ -1,3 +1,4 @@
+using Authentication;
 using Contracts.Payment;
 using Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,9 @@ builder.Services.AddSingleton<IPaymentGateway, MockPaymentGateway>();
 builder.Services.AddRabbitMqMessaging<PaymentDbContext>(builder.Configuration, serviceName: "payment")
     .AddHandler<ProcessPayment, ProcessPaymentHandler>();
 
+// Access tokens from IdentityService (ADR-0013). Every endpoint needs a signed-in caller unless marked anonymous.
+builder.Services.AddJwtAuthentication(builder.Configuration);
+
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks().AddDbContextCheck<PaymentDbContext>();
@@ -34,7 +38,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "PaymentService v1");
@@ -46,10 +50,11 @@ if (app.Environment.IsDevelopment())
     await scope.ServiceProvider.GetRequiredService<PaymentDbContext>().Database.MigrateAsync();
 }
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
 

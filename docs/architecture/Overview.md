@@ -26,11 +26,12 @@ No service reads or writes another service's database. See [[ADR-0001 Database p
 | [[OrderService]] | http://localhost:5074 |
 | [[PaymentService]] | http://localhost:5093 |
 | [[IdentityService]] | http://localhost:5101 |
+| [[ApiGateway]] | http://localhost:5152 |
 
 ## How services talk
 - **Asynchronously** over RabbitMQ for the [[Order Saga]] (OrderService ↔ InventoryService and PaymentService). See [[Messaging]].
 - **Synchronously** over HTTP in one place: OrderService reads prices from ProductService when an order is placed ([[ADR-0009 Order prices from ProductService]]).
-- **Who is calling:** [[IdentityService]] issues signed JWTs; each service checks them with IdentityService's public key ([[ADR-0013 Authentication with IdentityService and JWT]]). Applying this to the existing services is the next step.
+- **Who is calling:** [[IdentityService]] issues signed JWTs; each service checks them with IdentityService's public key ([[ADR-0013 Authentication with IdentityService and JWT]]). Clients go through the [[ApiGateway]] (http://localhost:5152), which routes by path and does not check tokens.
 
 ## Current vs planned
 The README describes the **target** system. The code today is a subset:
@@ -38,7 +39,7 @@ The README describes the **target** system. The code today is a subset:
 | | Target (README) | Code today |
 |---|---|---|
 | Services | Identity, Product, Cart, Order, Inventory, Payment, Notification | Identity, Product, Inventory, Order and Payment (mock) |
-| Gateway | YARP API Gateway | `ApiGateway` project (scaffolded, no routes yet) |
+| Gateway | YARP API Gateway | `ApiGateway` (YARP, routes to every service) |
 | Layout | `src/backend/Services/...`, `tests/backend/...` | `OrderManagementPlatform/<Service>/`, `OrderManagementPlatform/tests/` |
 | Infrastructure | Docker Compose with all DBs, RabbitMQ, Redis | `docker-compose.yml` with one `postgres` server (a database per service) and `rabbitmq` |
 
@@ -48,8 +49,9 @@ Cart and Notification have no service notes yet; add them from the [[Service]] t
 Solution: `OrderManagementPlatform/OrderManagementPlatform.slnx`
 - `ApiGateway/`, `IdentityService/`, `ProductService/`, `InventoryService/`, `OrderService/`, `PaymentService/`
 - `Contracts/`: message contracts shared by the services (see [[Messaging]])
+- `Authentication/`: shared token checking for the services: `AddJwtAuthentication`, role names, reading the caller ([[ADR-0013 Authentication with IdentityService and JWT]])
 - `Messaging/`: shared RabbitMQ library: outbox, consumer, retries, dead-lettering ([[ADR-0008 Messaging library]])
-- `tests/`: `<Service>.UnitTests` and `<Service>.IntegrationTests` projects
+- `tests/`: `<Service>.UnitTests` and `<Service>.IntegrationTests` projects; `TestSupport` signs test access tokens
 - Service internals: [[ADR-0002 Single-project layered service structure]]
 
 Local infrastructure: `docker-compose.yml` at the repo root: one PostgreSQL server holding a separate database per service ([[ADR-0012 One local PostgreSQL server]]) and one RabbitMQ broker.

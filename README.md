@@ -53,8 +53,8 @@ flowchart TB
 
 | Service | Responsibility | Status |
 |---|---|---|
-| API Gateway | Central entry point for client requests and request routing | Scaffolded |
-| Identity Service | User registration, authentication, and authorization | Built (other services do not check tokens yet) |
+| API Gateway | Central entry point for client requests and request routing | Built (YARP) |
+| Identity Service | User registration, authentication, and authorization | Built |
 | Product Service | Product catalogue and pricing management | Built |
 | Cart Service | Shopping cart operations | Planned |
 | Order Service | Order creation and lifecycle management; orchestrates the order saga | Built |
@@ -285,7 +285,7 @@ order-management-platform/
   - [x] Implement Product Service.
   - [ ] Implement Cart Service.
   - [x] Implement Order Service.
-  - [ ] Configure JWT authentication and authorization.
+  - [x] Configure JWT authentication and authorization.
 
 - [x] **Phase 3: Event-Driven Architecture**
   - [x] Integrate RabbitMQ.
@@ -377,11 +377,14 @@ dotnet run --project OrderManagementPlatform/InventoryService --launch-profile h
 dotnet run --project OrderManagementPlatform/OrderService --launch-profile http      # http://localhost:5074
 dotnet run --project OrderManagementPlatform/PaymentService --launch-profile http    # http://localhost:5093
 dotnet run --project OrderManagementPlatform/IdentityService --launch-profile http   # http://localhost:5101
+dotnet run --project OrderManagementPlatform/ApiGateway --launch-profile http        # http://localhost:5152 (entry point for clients)
 ```
 
 Swagger UI is at `/swagger` on each service, and each service folder has a `.http` file with example requests. The Payment Service is a mock: it calls no real provider, approves order totals up to 1000 and declines larger ones, so both the confirm and the cancel path can be tried (see `docs/architecture/PaymentService.md`).
 
 The Identity Service seeds a development admin (`admin@otshop.local` / `Admin123!`) and creates a development signing key in `OrderManagementPlatform/IdentityService/keys/` (git-ignored) on first start. Register and log in with `IdentityService.http` (see `docs/architecture/IdentityService.md`).
+
+Every service checks the access token (`Authorization: Bearer …`), fetching IdentityService's public key, so start the Identity Service first. Reading products needs no token; changing products, stock and payments needs the `Admin` role; orders need a signed-in user. Clients call the API Gateway, which forwards `/api/...` paths to the right service (see `docs/architecture/ApiGateway.md`).
 
 ### Run the Tests
 

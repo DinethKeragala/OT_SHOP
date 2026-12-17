@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;
+using TestSupport;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 
@@ -12,6 +13,9 @@ namespace InventoryService.IntegrationTests;
 /// <summary>Runs InventoryService in memory against throwaway PostgreSQL and RabbitMQ containers (see ADR-0003, ADR-0006).</summary>
 public sealed class InventoryApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>Plays IdentityService: signs access tokens the service under test accepts.</summary>
+    public TestTokens Tokens { get; } = new();
+
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17")
         .Build();
     private readonly RabbitMqContainer _broker = new RabbitMqBuilder("rabbitmq:4-management").Build();
@@ -22,6 +26,7 @@ public sealed class InventoryApiFactory : WebApplicationFactory<Program>, IAsync
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        Tokens.Configure(builder);
         builder.UseSetting("ConnectionStrings:InventoryDb", _db.GetConnectionString());
         builder.UseSetting("ConnectionStrings:RabbitMq", _broker.GetConnectionString());
         // Fast timings so asynchronous behaviour is observable within a test.
@@ -47,6 +52,7 @@ public sealed class InventoryApiFactory : WebApplicationFactory<Program>, IAsync
     {
         await Broker.DisposeAsync();
         await base.DisposeAsync();
+        Tokens.Dispose();
         await Task.WhenAll(_db.DisposeAsync().AsTask(), _broker.DisposeAsync().AsTask());
     }
 }

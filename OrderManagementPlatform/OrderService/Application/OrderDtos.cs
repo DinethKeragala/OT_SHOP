@@ -15,6 +15,8 @@ public sealed record OrderLineResponse(
 
 public sealed record OrderResponse(
     Guid Id,
+    Guid CustomerId,
+    string CustomerEmail,
     string Status,
     IReadOnlyList<OrderLineResponse> Lines,
     decimal Total,
@@ -25,9 +27,15 @@ public sealed record OrderResponse(
     DateTime UpdatedAt)
 {
     public static OrderResponse From(Order o) =>
-        new(o.Id, o.Status.ToString(),
+        new(o.Id, o.CustomerId, o.CustomerEmail, o.Status.ToString(),
             o.Lines.Select(l => new OrderLineResponse(l.ProductId, l.Sku, l.ProductName, l.UnitPrice, l.Quantity, l.LineTotal)).ToList(),
             o.Total, o.Currency, o.CancellationReason, o.PaymentId, o.CreatedAt, o.UpdatedAt);
+}
+
+/// <summary>Who is asking. Customers see only their own orders; admins see all of them.</summary>
+public sealed record OrderReader(Guid UserId, bool IsAdmin)
+{
+    public bool CanRead(Order order) => IsAdmin || order.CustomerId == UserId;
 }
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
