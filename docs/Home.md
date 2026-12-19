@@ -36,6 +36,7 @@ Knowledge base for the Order & Inventory Management Platform. Open this `docs/` 
 - [[ADR-0013 Authentication with IdentityService and JWT]]
 - [[ADR-0014 Cart checkout through OrderService over HTTP]]
 - [[ADR-0015 Email notifications over SMTP]]
+- [[ADR-0016 Services in Docker Compose]]
 
 ## API
 - [[API Index]]

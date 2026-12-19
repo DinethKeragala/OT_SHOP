@@ -379,7 +379,24 @@ The database init script runs only when the `postgres-data` volume is first crea
 tail -n 3 docker/postgres/init-databases.sql | docker exec -i otshop-postgres psql -U postgres
 ```
 
-### Run the Services
+### Run Everything in Docker
+
+One command builds and starts the infrastructure, all the services and the gateway, in the right order (run it from the repo root):
+
+```bash
+docker compose --profile services up -d --build   # start, or rebuild after a code change
+docker compose --profile services logs -f         # follow the logs
+docker compose --profile services stop            # stop everything, keeping the data
+```
+
+The URLs are the same as in the next section. The services use the same ports as when they run from source, so stop the containers before running the services from Visual Studio or `dotnet run`:
+
+```bash
+docker compose --profile services stop
+docker compose up -d   # infrastructure only
+```
+
+### Run the Services from Source
 
 Start the Identity Service first: every other service checks access tokens against its public key. Each service applies its database migrations on startup in Development. Run each command in its own terminal:
 

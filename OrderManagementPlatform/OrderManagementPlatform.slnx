@@ -25,23 +25,26 @@
     <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/IntegrationTests/">
-    <Project Path="tests/NotificationService.IntegrationTests/NotificationService.IntegrationTests.csproj" />
-    <Project Path="tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj" />
     <Project Path="tests/ApiGateway.IntegrationTests/ApiGateway.IntegrationTests.csproj" />
+    <Project Path="tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj" />
     <Project Path="tests/IdentityService.IntegrationTests/IdentityService.IntegrationTests.csproj" />
     <Project Path="tests/InventoryService.IntegrationTests/InventoryService.IntegrationTests.csproj" />
+    <Project Path="tests/Messaging.IntegrationTests/Messaging.IntegrationTests.csproj" />
+    <Project Path="tests/NotificationService.IntegrationTests/NotificationService.IntegrationTests.csproj" />
     <Project Path="tests/OrderService.IntegrationTests/OrderService.IntegrationTests.csproj" />
     <Project Path="tests/PaymentService.IntegrationTests/PaymentService.IntegrationTests.csproj" />
-    <Project Path="tests/Messaging.IntegrationTests/Messaging.IntegrationTests.csproj" />
     <Project Path="tests/ProductService.IntegrationTests/ProductService.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/UnitTests/">
-    <Project Path="tests/NotificationService.UnitTests/NotificationService.UnitTests.csproj" />
     <Project Path="tests/CartService.UnitTests/CartService.UnitTests.csproj" />
     <Project Path="tests/IdentityService.UnitTests/IdentityService.UnitTests.csproj" />
     <Project Path="tests/InventoryService.UnitTests/InventoryService.UnitTests.csproj" />
+    <Project Path="tests/NotificationService.UnitTests/NotificationService.UnitTests.csproj" />
     <Project Path="tests/OrderService.UnitTests/OrderService.UnitTests.csproj" />
     <Project Path="tests/PaymentService.UnitTests/PaymentService.UnitTests.csproj" />
     <Project Path="tests/ProductService.UnitTests/ProductService.UnitTests.csproj" />
   </Folder>
+  <Project Path="../docker-compose.dcproj">
+    <Build />
+  </Project>
 </Solution>

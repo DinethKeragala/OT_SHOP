@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets Visual Studio run docker-compose.yml with F5, with the debugger attached to every service (ADR-0016). -->
+<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup Label="Globals">
+    <ProjectVersion>2.1</ProjectVersion>
+    <ProjectGuid>6f0f2c57-3c0e-4c55-9a0e-5d1b7a6c9e21</ProjectGuid>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <!-- Same project name as the command line, so both use the same containers and data. -->
+    <DockerComposeProjectName>ot_shop</DockerComposeProjectName>
+    <!-- The profile in launchSettings.json to use until another is picked; without it F5 starts only the infrastructure. -->
+    <ActiveDebugProfile Condition="'$(ActiveDebugProfile)' == ''">Docker Compose</ActiveDebugProfile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="docker-compose.yml" />
+    <None Include="docker-compose.vs.debug.yml">
+      <DependentUpon>docker-compose.yml</DependentUpon>
+    </None>
+    <None Include="OrderManagementPlatform\Dockerfile" />
+    <None Include="OrderManagementPlatform\.dockerignore" />
+  </ItemGroup>
+</Project>

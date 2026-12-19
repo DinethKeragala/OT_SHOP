@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Docker Compose": {
+      "commandName": "DockerCompose",
+      "commandVersion": "1.0",
+      "composeProfile": {
+        "includes": [ "services" ]
+      },
+      "composeLaunchAction": "LaunchBrowser",
+      "composeLaunchServiceName": "identity-service",
+      "composeLaunchUrl": "http://localhost:5101/swagger"
+    }
+  }
+}

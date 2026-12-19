@@ -1,8 +1,28 @@
-# Local development infrastructure.
+# Local development: infrastructure, and optionally every service (ADR-0016).
+#   docker compose up -d                              infrastructure only; run the services from Visual Studio
+#   docker compose --profile services up -d --build   everything in containers
 # One PostgreSQL server holds a separate database per service (ADR-0001, ADR-0012);
 # services exchange events through RabbitMQ (ADR-0004); Mailpit catches the emails NotificationService sends (ADR-0015).
 # New service databases are added to docker/postgres/init-databases.sql.
 # Credentials here are for local development only.
+
+# The project-name labels tell Visual Studio which project each service is (docker-compose.dcproj).
+# Shared by the service containers. They use the same host ports as launchSettings.json, so a service runs
+# either here or in Visual Studio, not both. No restart policy: they must not take those ports when Docker starts.
+x-service: &service
+  profiles: [services]
+
+x-environment: &environment
+  ASPNETCORE_ENVIRONMENT: Development # applies migrations on startup and serves Swagger
+
+# Settings below replace the localhost addresses in appsettings.Development.json.
+x-api-environment: &api-environment
+  <<: *environment
+  Jwt__Authority: http://identity-service:8080
+
+x-messaging-environment: &messaging-environment
+  <<: *api-environment
+  ConnectionStrings__RabbitMq: amqp://otshop:otshop@rabbitmq:5672
 
 services:
   postgres:
@@ -57,6 +77,175 @@ services:
       - "8025:8025" # Web inbox
     restart: unless-stopped
 
+  identity-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: IdentityService }
+    labels:
+      com.microsoft.visual-studio.project-name: IdentityService
+    image: otshop/identity-service
+    container_name: otshop-identity-service
+    environment:
+      <<: *environment
+      ConnectionStrings__IdentityDb: Host=postgres;Port=5432;Database=identity_db;Username=identity;Password=identity
+    ports:
+      - "5101:8080"
+    volumes:
+      - identity-keys:/app/keys # keeps the signing key, so tokens stay valid when the container is re-created
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  product-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: ProductService }
+    labels:
+      com.microsoft.visual-studio.project-name: ProductService
+    image: otshop/product-service
+    container_name: otshop-product-service
+    environment:
+      <<: *api-environment
+      ConnectionStrings__ProductDb: Host=postgres;Port=5432;Database=product_db;Username=product;Password=product
+    ports:
+      - "5281:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+
+  inventory-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: InventoryService }
+    labels:
+      com.microsoft.visual-studio.project-name: InventoryService
+    image: otshop/inventory-service
+    container_name: otshop-inventory-service
+    environment:
+      <<: *messaging-environment
+      ConnectionStrings__InventoryDb: Host=postgres;Port=5432;Database=inventory_db;Username=inventory;Password=inventory
+    ports:
+      - "5174:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+
+  order-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: OrderService }
+    labels:
+      com.microsoft.visual-studio.project-name: OrderService
+    image: otshop/order-service
+    container_name: otshop-order-service
+    environment:
+      <<: *messaging-environment
+      ConnectionStrings__OrderDb: Host=postgres;Port=5432;Database=order_db;Username=order;Password=order
+      Services__ProductService: http://product-service:8080
+    ports:
+      - "5074:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+
+  payment-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: PaymentService }
+    labels:
+      com.microsoft.visual-studio.project-name: PaymentService
+    image: otshop/payment-service
+    container_name: otshop-payment-service
+    environment:
+      <<: *messaging-environment
+      ConnectionStrings__PaymentDb: Host=postgres;Port=5432;Database=payment_db;Username=payment;Password=payment
+    ports:
+      - "5093:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+
+  cart-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: CartService }
+    labels:
+      com.microsoft.visual-studio.project-name: CartService
+    image: otshop/cart-service
+    container_name: otshop-cart-service
+    environment:
+      <<: *api-environment
+      ConnectionStrings__CartDb: Host=postgres;Port=5432;Database=cart_db;Username=cart;Password=cart
+      Services__ProductService: http://product-service:8080
+      Services__OrderService: http://order-service:8080
+    ports:
+      - "5120:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+
+  notification-service:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: NotificationService }
+    labels:
+      com.microsoft.visual-studio.project-name: NotificationService
+    image: otshop/notification-service
+    container_name: otshop-notification-service
+    environment:
+      <<: *messaging-environment
+      ConnectionStrings__NotificationDb: Host=postgres;Port=5432;Database=notification_db;Username=notification;Password=notification
+      Smtp__Host: mailpit
+    ports:
+      - "5130:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+
+  api-gateway:
+    <<: *service
+    build:
+      context: OrderManagementPlatform
+      args: { SERVICE: ApiGateway }
+    labels:
+      com.microsoft.visual-studio.project-name: ApiGateway
+    image: otshop/api-gateway
+    container_name: otshop-api-gateway
+    environment:
+      <<: *environment
+      ReverseProxy__Clusters__identity__Destinations__local__Address: http://identity-service:8080
+      ReverseProxy__Clusters__product__Destinations__local__Address: http://product-service:8080
+      ReverseProxy__Clusters__inventory__Destinations__local__Address: http://inventory-service:8080
+      ReverseProxy__Clusters__order__Destinations__local__Address: http://order-service:8080
+      ReverseProxy__Clusters__cart__Destinations__local__Address: http://cart-service:8080
+      ReverseProxy__Clusters__payment__Destinations__local__Address: http://payment-service:8080
+      ReverseProxy__Clusters__notification__Destinations__local__Address: http://notification-service:8080
+    ports:
+      - "5152:8080"
+    depends_on:
+      identity-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+      cart-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+
 volumes:
   postgres-data:
   rabbitmq-data:
+  identity-keys:

@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/TestResults/
+tests/
+# Never bake a signing key into an image.
+**/keys/
+**/*.pem
+**/.env*
+Dockerfile
+.dockerignore

@@ -1,0 +1,56 @@
+# Used only by Visual Studio when debugging (F5), on top of docker-compose.yml (ADR-0016).
+# Visual Studio starts the containers idle and launches the apps in them once all are up. Waiting for a service to be
+# healthy would never end, so here services wait only for the infrastructure. Nothing needs the order: services
+# call each other, and fetch IdentityService's public key, on the first request.
+
+x-debug: &debug
+  healthcheck:
+    disable: true # a paused breakpoint is not a failure
+
+services:
+  identity-service:
+    <<: *debug
+
+  product-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+
+  inventory-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+
+  order-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+      product-service: { condition: service_started }
+
+  payment-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+
+  cart-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+      product-service: { condition: service_started }
+      order-service: { condition: service_started }
+
+  notification-service:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+
+  api-gateway:
+    <<: *debug
+    depends_on:
+      identity-service: { condition: service_started }
+      product-service: { condition: service_started }
+      inventory-service: { condition: service_started }
+      order-service: { condition: service_started }
+      cart-service: { condition: service_started }
+      payment-service: { condition: service_started }
+      notification-service: { condition: service_started }

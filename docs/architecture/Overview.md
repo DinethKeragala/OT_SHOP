@@ -47,7 +47,7 @@ The README describes the **target** system. The code today is a subset:
 | Services | Identity, Product, Cart, Order, Inventory, Payment, Notification | All of them (Payment is a mock) |
 | Gateway | YARP API Gateway | `ApiGateway` (YARP, routes to every service) |
 | Layout | `src/backend/Services/...`, `tests/backend/...` | `OrderManagementPlatform/<Service>/`, `OrderManagementPlatform/tests/` |
-| Infrastructure | Docker Compose with all DBs, RabbitMQ, Redis | `docker-compose.yml` with one `postgres` server (a database per service) and `rabbitmq` |
+| Infrastructure | Docker Compose with all DBs, RabbitMQ, Redis | `docker-compose.yml` with one `postgres` server (a database per service), `rabbitmq` and `mailpit`; the services under the `services` profile |
 
 
 ## Code location
@@ -67,7 +67,9 @@ Local infrastructure: `docker-compose.yml` at the repo root: one PostgreSQL serv
 | `rabbitmq` | 5672 (AMQP), 15672 (management UI) | Dev login `otshop` / `otshop`; UI at http://localhost:15672 |
 | `mailpit` | 1025 (SMTP), 8025 (web inbox) | Keeps every email [[NotificationService]] sends; read them at http://localhost:8025 ([[ADR-0015 Email notifications over SMTP]]) |
 
-Start everything with `docker compose up -d`, or one container with `docker compose up -d <name>`.
+Start the infrastructure with `docker compose up -d`, or one container with `docker compose up -d <name>`.
+
+Start the infrastructure and every service with `docker compose --profile services up -d --build` ([[ADR-0016 Services in Docker Compose]]). The services use the same host ports as in Visual Studio, so run them in one place or the other.
 
 ## Related
 - [[Order Saga]]
